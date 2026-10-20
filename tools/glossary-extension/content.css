@@ -1,7 +1,0 @@
-.lhg-mark {
-  border-bottom: 1.5px dotted #c4a265 !important;
-  cursor: help !important;
-  background: rgba(196, 162, 101, 0.08) !important;
-  border-radius: 2px;
-}
-.lhg-mark:hover { background: rgba(196, 162, 101, 0.22) !important; }
