@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db/db';
 import type { Person } from '@/db/types';
-import { MILESTONES, type MilestoneConfig } from '@/config/milestones';
+import { MILESTONES, milestoneFor, type MilestoneConfig } from '@/config/milestones';
 import { updatePerson } from '@/db/persons';
 import { play } from '@/audio/sound';
 import { MilestoneCard } from './MilestoneCard';
@@ -19,7 +19,7 @@ export function MilestoneWatcher() {
     for (const p of persons) {
       const hearts = Math.floor(p.affection / 250);
       for (const m of MILESTONES) {
-        if (hearts >= m.hearts && !p.milestonesUnlocked.includes(m.hearts)) next.push({ person: p, milestone: m });
+        if (hearts >= m.hearts && !p.milestonesUnlocked.includes(m.hearts)) next.push({ person: p, milestone: milestoneFor(m, p.relation) });
       }
     }
     if (next.length === 0) return;

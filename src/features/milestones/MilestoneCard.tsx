@@ -1,4 +1,4 @@
-import type { MilestoneConfig } from '@/config/milestones';
+import { fullHeartTitle, type MilestoneConfig } from '@/config/milestones';
 import type { Person } from '@/db/types';
 import { Modal } from '@/ui/Modal';
 import { Button } from '@/ui/Button';
@@ -59,7 +59,7 @@ export function MilestoneCard({ person, milestone, onClose, replay }: Props) {
           </div>
         )}
         <Button variant="primary" block onClick={onClose}>
-          {replay ? '关闭' : golden ? '进入挚友殿堂' : '继续'}
+          {replay ? '关闭' : golden ? `成为${fullHeartTitle(person.relation).replace('殿堂', '')}` : '继续'}
         </Button>
       </div>
     </Modal>

@@ -165,7 +165,7 @@ export function drawReviewCard(canvas: HTMLCanvasElement, s: YearStats, meName: 
   const lines = [
     s.topGift ? `送得最多的礼物：${s.topGift.name}（${s.topGift.count} 次）` : '',
     s.busiestMonth ? `最热闹的月份：${s.busiestMonth.month} 月，${s.busiestMonth.count} 笔` : '',
-    s.fullHearts.length ? `进入挚友殿堂：${s.fullHearts.map((p) => p.nickname || p.name).join('、')}` : '',
+    s.fullHearts.length ? `满心：${s.fullHearts.map((p) => p.nickname || p.name).join('、')}` : '',
     `笔记 ${s.notes} 条 · 命书 ${s.bookChapters} 章 · 任务 ${s.questsDone} 条 · 成就 ${s.achievements} 个`,
   ].filter(Boolean);
   for (const l of lines) {

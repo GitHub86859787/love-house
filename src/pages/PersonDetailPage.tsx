@@ -7,7 +7,7 @@ import { adjustAffection, setAffection } from '@/db/interactions';
 import type { Note, Person } from '@/db/types';
 import { updatePerson } from '@/db/persons';
 import { RELATIONS } from '@/config/relations';
-import { MILESTONES } from '@/config/milestones';
+import { MILESTONES, fullHeartTitle, milestoneFor } from '@/config/milestones';
 import { SCORING } from '@/config/scoring';
 import { Page, PageHeader } from '@/app/Layout';
 import { Panel } from '@/ui/Panel';
@@ -115,7 +115,7 @@ export function PersonDetailPage() {
         right={<Button variant="ghost" iconName="edit" aria-label="编辑" onClick={() => nav(`/person/${person.id}/edit`)} />}
       />
 
-      <Panel golden={golden} title={golden ? '挚友殿堂' : undefined}>
+      <Panel golden={golden} title={golden ? fullHeartTitle(person.relation) : undefined}>
         <div className={styles.hero}>
           <div className={`${styles.avatarBox} px-corner`}>
             <Avatar config={person.avatar} scale={4} ghost={ghost} />
@@ -141,7 +141,7 @@ export function PersonDetailPage() {
             <div className={styles.heartsRow} onClick={() => { setPointsDraft(String(person.affection)); setAdjustOpen(true); }} role="button" aria-label="调整好感度">
               <HeartBar points={person.affection} scale={2} showText />
               <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', marginTop: 4 }}>
-                {toNextHeart === null ? '已满心，进入挚友殿堂' : `距下一颗心还差 ${toNextHeart} 点`}
+                {toNextHeart === null ? `已满心 · ${fullHeartTitle(person.relation)}` : `距下一颗心还差 ${toNextHeart} 点`}
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
@@ -232,7 +232,8 @@ export function PersonDetailPage() {
 
         {tab === 'milestones' && !person.isMe && (
           <div>
-            {MILESTONES.map((m) => {
+            {MILESTONES.map((base) => {
+              const m = milestoneFor(base, person.relation);
               const reached = hearts >= m.hearts;
               return (
                 <div
