@@ -19,8 +19,10 @@ import { play } from '@/audio/sound';
 import { FORTUNE_TELLER } from '@/config/fortune-prompt';
 import { DialogueBox } from '@/features/fortune/DialogueBox';
 import { SHICHEN_OPTIONS } from '@/fortune/chart';
-import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, buildAskPrompt, canAsk, topicDef, topicLabel, type AskPeriod, type AskResult, type AskTopic } from '@/fortune/askCore';
+import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, askBlocker, buildAskPrompt, canAsk, topicDef, topicLabel, type AskPeriod, type AskResult, type AskTopic } from '@/fortune/askCore';
 import { askFortune } from '@/fortune/ask';
+import type { Gender } from '@/fortune/dayun';
+import { updatePerson } from '@/db/persons';
 import { drawAskCard, ASK_CARD_W } from '@/features/ask/card';
 import { ensureFont } from '@/features/review/card';
 import { saveFile } from '@/features/backup/file';
@@ -46,7 +48,9 @@ export function AskPage() {
   const [tempLunar, setTempLunar] = useState(false);
   const [tempHour, setTempHour] = useState('');
   const [topic, setTopic] = useState<AskTopic>('wealth');
-  const [period, setPeriod] = useState<AskPeriod>('month');
+  const [period, setPeriod] = useState<AskPeriod>('life');
+  const [tempGender, setTempGender] = useState<Gender | ''>('');
+  const [progress, setProgress] = useState(0);
   const [question, setQuestion] = useState('');
   const [status, setStatus] = useState<'single' | 'taken' | ''>('');
   const [busy, setBusy] = useState(false);
@@ -72,20 +76,28 @@ export function AskPage() {
   }, [tempY, tempM, tempD, tempLunar, tempHour]);
   const birth = person ? person.birth : tempBirth;
   const name = person ? person.nickname || person.name : tempName.trim();
-  const level = birth ? buildAskPrompt({ name, birth, topic, period }).chart.level : 0;
-  const ready = canAsk(birth) && ai.available && !busy;
+  const gender: Gender | undefined = (person ? person.gender : tempGender || undefined) ?? undefined;
+  const prompt = birth ? buildAskPrompt({ name, birth, topic, period, gender }) : null;
+  const level = prompt?.chart.level ?? 0;
+  const blocker = askBlocker(birth, period, gender);
+  const ready = !blocker && ai.available && !busy;
+  const pickGender = (g: Gender) => {
+    if (person) void updatePerson(person.id, { gender: g });
+    else setTempGender(g);
+  };
 
   const go = async () => {
     if (!birth || !canAsk(birth)) return;
     play('pop');
     setBusy(true);
+    setProgress(0);
     setResult(null);
     setCardUrl(null);
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
     try {
-      const r = await askFortune({ name, birth, topic, period, question, status: topic === 'love' || topic === 'overall' ? status : '' }, ai.fortuneModel, ac.signal);
+      const r = await askFortune({ name, birth, topic, period, question, gender, status: topic === 'love' || topic === 'overall' ? status : '' }, ai.fortuneModel, ac.signal, setProgress);
       setResult({ r, name, person, topic, period, question: question.trim(), date: new Date() });
       play('done');
     } catch (e) {
@@ -187,6 +199,33 @@ export function AskPage() {
           </div>
         )}
 
+        <div style={{ marginTop: 10 }}>
+          <Chips>
+            {([['female', '女'], ['male', '男']] as const).map(([g, label]) => (
+              <Chip key={g} active={gender === g} onClick={() => pickGender(g)}>
+                {label}
+              </Chip>
+            ))}
+          </Chips>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', marginTop: 4 }}>
+            {person ? '性别会记在 TA 的档案里，排大运要用' : '排大运要用：男女起运方向不同'}
+          </div>
+        </div>
+        {prompt?.dayun && (
+          <Inset style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>
+              大运：{prompt.dayun.startText}
+              <div style={{ marginTop: 4, color: 'var(--ink)' }}>
+                {prompt.dayun.steps.map((d) => (
+                  <span key={d.ganZhi} style={{ marginRight: 8, fontWeight: d.current ? 'bold' : undefined, color: d.current ? 'var(--gold-dark)' : undefined }}>
+                    {d.ganZhi} {d.startAge}–{d.endAge}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </Inset>
+        )}
+
         {person && !canAsk(person.birth) && (
           <Inset style={{ marginTop: 8 }}>
             <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>{FORTUNE_TELLER.noBirth}</div>
@@ -234,10 +273,15 @@ export function AskPage() {
         </div>
       </Panel>
 
+      {blocker && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', textAlign: 'center' }}>{blocker}</div>}
       <Button variant="primary" block disabled={!ready} onClick={go}>
         {busy ? '婆婆在细批……' : `求一签${level ? ` · 排盘 L${level}` : ''}`}
       </Button>
-      {busy && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', textAlign: 'center' }}>写得很细，一般要一到三分钟，全面详批更久。别关页面。</div>}
+      {busy && (
+        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', textAlign: 'center' }}>
+          已写 {progress} 字 · {period === 'life' ? '一生详批要按大运逐步写，一般三到八分钟，全面详批更久' : '一般一到三分钟'}。别关页面。
+        </div>
+      )}
       {busy && (
         <Button variant="ghost" block onClick={() => abortRef.current?.abort()}>
           不等了

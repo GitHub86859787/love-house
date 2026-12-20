@@ -24,6 +24,7 @@ interface FormState {
   relation: RelationType;
   metOn: string;
   birth: BirthDraft;
+  gender: '' | 'male' | 'female';
   selfTags: SelfTag[];
   tags: string[];
   taboos: string[];
@@ -38,6 +39,7 @@ const EMPTY: FormState = {
   relation: 'friend',
   metOn: '',
   birth: EMPTY_BIRTH_DRAFT,
+  gender: '',
   selfTags: [],
   tags: [],
   taboos: [],
@@ -77,6 +79,7 @@ function PersonFormInner() {
       relation: existing.relation,
       metOn: existing.metOn ?? '',
       birth: draftFromBirth(existing.birth),
+      gender: existing.gender ?? '',
       selfTags: existing.selfTags ?? [],
       tags: existing.tags,
       taboos: existing.taboos,
@@ -113,6 +116,7 @@ function PersonFormInner() {
       relation: form.relation,
       metOn: form.metOn || undefined,
       birth,
+      gender: form.gender || undefined,
       tags: form.tags,
       taboos: form.taboos,
       avatar: form.avatar,
@@ -203,6 +207,13 @@ function PersonFormInner() {
             </Field>
             )}
           </Row>
+          <Field label="性别（可选）" hint="星婆婆排大运要用，不填也行">
+            <Select value={form.gender} onChange={(e) => set('gender', e.target.value as FormState['gender'])}>
+              <option value="">不填</option>
+              <option value="female">女</option>
+              <option value="male">男</option>
+            </Select>
+          </Field>
           <BirthSection value={form.birth} onChange={(b) => set('birth', b)} isMe={isMe} />
         </div>
       </Panel>

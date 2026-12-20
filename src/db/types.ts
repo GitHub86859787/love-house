@@ -98,6 +98,8 @@ export interface Person {
   /** 认识日期 YYYY-MM-DD */
   metOn?: string;
   birth?: Birth;
+  /** 性别：排大运要用（男顺女逆看年干阴阳）；可不填 */
+  gender?: 'male' | 'female';
   avatar: AvatarConfig;
   tags: string[];
   selfTags: SelfTag[];

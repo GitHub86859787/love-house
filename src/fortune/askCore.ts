@@ -5,9 +5,10 @@
  */
 import type { Birth } from '@/db/types';
 import { buildChart, chartToText, type Chart } from './chart';
+import { daYunOf, daYunToText, type DaYunInfo, type Gender } from './dayun';
 
 export type AskTopic = 'wealth' | 'love' | 'career' | 'health' | 'people' | 'study' | 'family' | 'overall';
-export type AskPeriod = 'week' | 'month' | 'year';
+export type AskPeriod = 'life' | 'year' | 'month' | 'week';
 
 export interface AskTopicDef {
   key: AskTopic;
@@ -29,9 +30,10 @@ export const ASK_TOPICS: AskTopicDef[] = [
 ];
 
 export const ASK_PERIODS: { key: AskPeriod; label: string; unit: string; count: number }[] = [
-  { key: 'week', label: '这一周', unit: '天', count: 7 },
-  { key: 'month', label: '这个月', unit: '周', count: 4 },
+  { key: 'life', label: '一生', unit: '步大运', count: 0 },
   { key: 'year', label: '今年', unit: '月', count: 12 },
+  { key: 'month', label: '这个月', unit: '周', count: 4 },
+  { key: 'week', label: '这一周', unit: '天', count: 7 },
 ];
 
 export const topicDef = (t: AskTopic) => ASK_TOPICS.find((x) => x.key === t) ?? ASK_TOPICS[0];
@@ -51,6 +53,8 @@ export interface AskInput {
   question?: string;
   /** 可选：单身 / 有伴，感情题看得更准 */
   status?: 'single' | 'taken' | '';
+  /** 性别：排大运要用；看一生必填 */
+  gender?: Gender;
 }
 
 export interface AskSection {
@@ -114,7 +118,7 @@ export const ASK_SYSTEM = `你是「人情村」里的占卜师星婆婆：年�
 - 排盘数据（星座、生肖、灵数、八字五行、本命盘）全部由程序算好，你不要重新推算，不要质疑数字。
 - 「今天」的日期、要看的时段会给你；结合当下的流年、流月、流日看，说的是「这段时间」的走向。
 
-要写得特别详细、特别清楚：
+要写得特别详细、特别清楚（用户消息里对篇幅和结构另有要求时，以用户消息为准）：
 1. 用户消息会列出这一题要看的每一个方面。每个方面都要单独一个小节，一个都不能漏，小节标题就用这个方面的名字（可以加一句点题的话）。
 2. 每个小节写三百到六百字，分三层说透：现在是什么势头（落到具体的星座、柱、五行、灵数上）；这段时间具体会在哪些事上体现、哪几天或哪几周更明显；所以可以怎么做（给能照着做的具体动作，比如时间、场合、说法、数字范围以外的取舍）。
 3. 每个方面再给一个一到五星的星级和一句话，星级要拉开，不要全是三四星；低星的写成「这段时间要多留神」，不吓人。
@@ -147,27 +151,59 @@ function todayText(d: Date): string {
 }
 
 /** 拼用户消息；返回值也给页面用（排盘完整度） */
-export function buildAskPrompt(input: AskInput, today = new Date()): { system: string; user: string; chart: Chart } {
+/** 看一生时追加的结构要求 */
+function lifeInstructions(aspects: string[], dy: DaYunInfo): string[] {
+  const cur = dy.steps.find((x) => x.current);
+  return [
+    '这次看的是「一生」，要像老先生批八字那样有深度，按大运把一辈子讲透。sections 按下面的顺序写，一节都不能少：',
+    '1. 「命局：日主与五行」：日主强弱、五行哪几样旺哪几样缺、格局倾向、喜用和忌讳的五行（说成倾向），每一条都落到具体的柱和五行上。六百到一千字。',
+    '2. 「性情底色与一生的主线」：这个命局的人一辈子大致是什么样的路数、靠什么立身、最容易在哪里卡住、什么年纪前后是分水岭。六百到一千字。',
+    ...aspects.map((a, i) => `${i + 3}. 「${a.replace(/（.*?）/g, '')}」：讲这一项一辈子的底色（命局里怎么看出来的）、哪几步大运最顺、哪几步要多留神、关键的年纪和年份、每个阶段可以怎么做。六百到一千字。`),
+    `${aspects.length + 3}. 「眼下这步大运」：${cur ? `${cur.ganZhi}运（${cur.startAge}–${cur.endAge} 岁）` : '现在所处的这步运'}和命局怎么相互作用，这十年在这一题上的起伏、前五年和后五年的区别、要抓住什么、避开什么。八百到一千二百字。`,
+    ...dy.liuNian.map((l, i) => `${aspects.length + 4 + i}. 「${l.year} ${l.ganZhi}年」：这一年流年和大运、命局怎么碰，在这一题上的势头、上半年和下半年的区别、具体怎么做。三百到五百字。`),
+    '',
+    `timeline：每一步大运一条，一共 ${dy.steps.length} 条，按顺序。label 写成「甲寅运 3–12 岁（2000–2009）」这样；stars 是这步运在这一题上的星级；text 写三百到五百字，讲这十年在这一题上大致怎样、关键的年份、可以怎么做。已经走过的大运也要写（可以用「那几年可能……」回看），现在这一步写得最细。`,
+    'ratings：每个方面一条，星级指这一项一辈子的底子。',
+    '一生这一版篇幅大，宁可长，不要空，不要每节说一样的话。',
+  ];
+}
+
+export function buildAskPrompt(input: AskInput, today = new Date()): { system: string; user: string; chart: Chart; dayun: DaYunInfo | null } {
   const chart = buildChart(input.birth, today);
+  const dayun = daYunOf(input.birth, input.gender, today);
   const q = input.question?.trim().slice(0, QUESTION_MAX);
   const t = topicDef(input.topic);
   const p = ASK_PERIODS.find((x) => x.key === input.period) ?? ASK_PERIODS[1];
   const status = input.status === 'single' ? '目前单身' : input.status === 'taken' ? '目前有伴' : '';
+  const life = input.period === 'life' && dayun;
   const lines = [
     `今天是 ${todayText(today)}。`,
     `替「${input.name.trim() || '这位朋友'}」求一支签，问的是「${t.label}」，看「${p.label}」。`,
+    input.gender ? `性别：${input.gender === 'male' ? '男' : '女'}。` : '',
     status ? `感情状态：${status}。` : '',
     q ? `具体想问：${q}（在最相关的小节里重点回答，summary 也要回应）` : '没有具体问题。',
     '',
     `这一题要逐项细看的方面（每项一个小节、一个星级，按这个顺序）：`,
     ...t.aspects.map((a, i) => `${i + 1}. ${a}`),
     '',
-    `走势按「${p.unit}」写，一共 ${p.count} 个，从今天所在的${p.unit}开始往后排。`,
+    ...(life ? lifeInstructions(t.aspects, dayun) : [`走势按「${p.unit}」写，一共 ${p.count} 个，从今天所在的${p.unit}开始往后排。${dayun ? '流年流月要放在现在这步大运底下看，在相关小节里点出大运的作用。' : ''}`]),
     '',
     '排盘（程序已算好）：',
     chartToText(chart),
+    ...(dayun && input.birth.year ? ['', daYunToText(dayun, input.birth.year)] : []),
   ];
-  return { system: ASK_SYSTEM, user: lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'), chart };
+  return { system: ASK_SYSTEM, user: lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'), chart, dayun };
+}
+
+/** 求不了签的原因（null = 可以求） */
+export function askBlocker(birth: Birth | undefined, period: AskPeriod, gender: Gender | undefined): string | null {
+  if (!canAsk(birth)) return '先填生日，哪怕只有月日';
+  if (period === 'life') {
+    if (!birth?.year) return '看一生要排大运，得有出生年份';
+    if (birth.manualPillars) return '手填的八字排不了大运，换成填出生日期';
+    if (!gender) return '看一生要排大运，得选一下性别';
+  }
+  return null;
 }
 
 /** 能不能求签：至少要有月日 */

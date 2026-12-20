@@ -1,6 +1,6 @@
 /** 「帮 TA 看看」的 AI 调用：结果只返回给页面，不写进数据库。 */
 import { z } from 'zod';
-import { createClient, loadZodFormat, type AiModelId } from '@/ai/client';
+import { createClient, loadZodFormat, maxOutputOf, type AiModelId } from '@/ai/client';
 import { buildAskPrompt, type AskInput, type AskResult } from './askCore';
 
 export const AskSchema = z.object({
@@ -18,26 +18,32 @@ export const AskSchema = z.object({
   basis: z.array(z.string()),
 });
 
-export async function askFortune(input: AskInput, model: AiModelId, signal?: AbortSignal): Promise<AskResult> {
+/** 流式请求：一生详批能写上万字，必须流式；onProgress 回报已写的字数 */
+export async function askFortune(input: AskInput, model: AiModelId, signal?: AbortSignal, onProgress?: (chars: number) => void): Promise<AskResult> {
   const client = await createClient();
   if (!client) throw new Error('no api key');
   const zodOutputFormat = await loadZodFormat();
   const { system, user } = buildAskPrompt(input);
-  const res = await client.messages.parse(
+  const stream = client.messages.stream(
     {
       model,
-      // 要写得很细：全面详批七个方面 × 三到六百字，再加走势；留足余量
-      max_tokens: input.topic === 'overall' ? 20000 : 14000,
+      max_tokens: maxOutputOf(model),
       system,
       messages: [{ role: 'user', content: user }],
       output_config: { format: zodOutputFormat(AskSchema) },
     },
     { signal },
   );
-  if (res.stop_reason === 'refusal') throw new Error('refusal');
-  if (res.stop_reason === 'max_tokens') throw new Error('婆婆写得太长被截断了，换个短点的时段再试');
-  if (!res.parsed_output) throw new Error('parse failed');
-  const r = res.parsed_output;
+  let chars = 0;
+  stream.on('text', (delta) => {
+    for (const ch of delta) if (/[\u3400-\u9fff]/.test(ch)) chars++;
+    onProgress?.(chars);
+  });
+  const msg = await stream.finalMessage();
+  if (msg.stop_reason === 'refusal') throw new Error('refusal');
+  if (msg.stop_reason === 'max_tokens') throw new Error('婆婆写得太长被截断了，换个题目分开看');
+  const full = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+  const r = AskSchema.parse(JSON.parse(full));
   const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n || 3)));
   return { ...r, overallStars: clamp(r.overallStars), ratings: r.ratings.map((x) => ({ ...x, stars: clamp(x.stars) })), timeline: r.timeline.map((x) => ({ ...x, stars: clamp(x.stars) })) };
 }
