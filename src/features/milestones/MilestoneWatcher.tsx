@@ -19,7 +19,7 @@ export function MilestoneWatcher() {
     for (const p of persons) {
       const hearts = Math.floor(p.affection / 250);
       for (const m of MILESTONES) {
-        if (hearts >= m.hearts && !p.milestonesUnlocked.includes(m.hearts)) next.push({ person: p, milestone: milestoneFor(m, p.relation) });
+        if (hearts >= m.hearts && !p.milestonesUnlocked.includes(m.hearts)) next.push({ person: p, milestone: milestoneFor(m, p.relation, p.nickname || p.name) });
       }
     }
     if (next.length === 0) return;
