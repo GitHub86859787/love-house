@@ -123,9 +123,9 @@ export function FortunePage() {
       )}
 
       <Panel title="帮 TA 看看" tight>
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', marginBottom: 8 }}>替朋友求一支签：财运、感情、事业都能问，存成一张图直接发给 TA。不在村里的人也能临时填个生日。</div>
-        <Button variant="primary" block onClick={() => nav(selected && !selected.isMe ? `/ask?person=${selected.id}` : '/ask')}>
-          替人求签{selected && !selected.isMe ? ` · ${selected.nickname || selected.name}` : ''}
+        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', marginBottom: 8 }}>替朋友或者替自己求一支签：一生、今年、这个月都能看，财运、感情、事业、健康都能问，存成一张图。不在村里的人也能临时填个生日。</div>
+        <Button variant="primary" block onClick={() => nav(selected ? `/ask?person=${selected.id}` : '/ask')}>
+          求签{selected ? ` · ${selected.isMe ? '我自己' : selected.nickname || selected.name}` : ''}
         </Button>
       </Panel>
 

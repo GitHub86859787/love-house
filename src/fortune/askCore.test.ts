@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ASK_SYSTEM, ASK_TOPICS, QUESTION_MAX, buildAskPrompt, canAsk, topicDef, wrapText } from './askCore';
 
 describe('帮 TA 看看 · 提示词', () => {
-  it('财运、感情、健康放开，但只谈倾向：不报金额、不荐买卖、不断言婚恋结果、不预测疾病；寿命灾祸不碰', () => {
+  it('说话直、不打官腔，只留几条真会坏事的底线', () => {
     expect(ASK_TOPICS.map((t) => t.key)).toEqual(expect.arrayContaining(['wealth', 'love', 'health', 'career', 'overall']));
-    expect(ASK_SYSTEM).toMatch(/不报具体金额/);
-    expect(ASK_SYSTEM).toMatch(/不推荐买卖任何具体的股票/);
-    expect(ASK_SYSTEM).toMatch(/不断言会不会结婚、离婚、分手、复合/);
-    expect(ASK_SYSTEM).toMatch(/不预测任何疾病、手术、意外、寿命/);
+    expect(ASK_SYSTEM).toMatch(/不讲政治正确/);
+    expect(ASK_SYSTEM).toMatch(/有把握的就说死/);
+    expect(ASK_SYSTEM).not.toMatch(/一律用「可能」/);
+    expect(ASK_SYSTEM).toMatch(/不说谁哪年会死、会得什么病/);
+    expect(ASK_SYSTEM).toMatch(/不叫人买哪只股票/);
     expect(ASK_SYSTEM).toMatch(/去看医生/);
-    expect(ASK_SYSTEM).toMatch(/不涉及寿命、灾祸、意外、官司/);
-    expect(ASK_SYSTEM).toMatch(/不给负面人格标签/);
   });
 
   it('感情运逐项看桃花、正缘、异性缘、同性缘', () => {
@@ -27,8 +26,10 @@ describe('帮 TA 看看 · 提示词', () => {
     expect(w).toContain('走势按「天」写，一共 7 个');
   });
 
-  it('写给朋友本人看：用「你」称呼，不出现写给求签人的话', () => {
-    expect(ASK_SYSTEM).toMatch(/用「你」称呼朋友/);
+  it('写给本人看：用「你」直接说话；替自己求时说明是自己', () => {
+    expect(ASK_SYSTEM).toMatch(/全文用「你」直接跟本人说话/);
+    const { user } = buildAskPrompt({ name: '我', birth: { month: 5, day: 1 }, topic: 'wealth', period: 'month', self: true });
+    expect(user).toContain('替自己求一支签');
   });
 
   it('用户消息带日期、称呼、题目、时段、排盘；具体问题截到上限', () => {

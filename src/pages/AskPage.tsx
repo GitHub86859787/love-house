@@ -37,6 +37,7 @@ export function AskPage() {
   const toast = useToast();
   const ai = useAi();
   const persons = useLiveQuery(() => db.persons.toArray(), []);
+  const me = (persons ?? []).find((p) => p.isMe) ?? null;
   const others = useMemo(() => (persons ?? []).filter((p) => !p.isMe).sort((a, b) => b.affection - a.affection), [persons]);
 
   const [who, setWho] = useState<Who>(() => (params.get('person') ? { kind: 'person', id: params.get('person')! } : { kind: 'temp' }));
@@ -95,7 +96,7 @@ export function AskPage() {
     play('pop');
     setOpenId(null);
     startAskJob({
-      input: { name, birth, topic, period, question, gender, status: topic === 'love' || topic === 'overall' ? status : '' },
+      input: { name, birth, topic, period, question, gender, self: Boolean(person?.isMe), status: topic === 'love' || topic === 'overall' ? status : '' },
       topicName: topicLabel(topic),
       model: ai.fortuneModel,
       personId: person?.id,
@@ -141,7 +142,7 @@ export function AskPage() {
     if (openId === r.id) setOpenId(null);
   };
 
-  const lines = useMemo(() => busy ? WAIT_LINES : opened ? [`这支签是「${opened.result.sign}」。存下来发给 ${opened.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情、健康、事业都能看，一项一项给你写细。大主意还得 TA 自己拿。'], [busy, opened]);
+  const lines = useMemo(() => busy ? WAIT_LINES : opened ? [`这支签是「${opened.result.sign}」。存下来发给 ${opened.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情、健康、事业都能看，婆婆有一说一，不跟你绕弯子。'], [busy, opened]);
 
   return (
     <Page>
@@ -165,6 +166,13 @@ export function AskPage() {
             <span className={fstyles.pickName}>临时填</span>
             <span className={fstyles.level}>不进村</span>
           </button>
+          {me && (
+            <button type="button" className={`${fstyles.pick} px-corner-sm ${who.kind === 'person' && who.id === me.id ? fstyles.pickActive : ''}`} onClick={() => setWho({ kind: 'person', id: me.id })}>
+              <Avatar config={me.avatar} scale={2} />
+              <span className={fstyles.pickName}>我自己</span>
+              <span className={fstyles.level}>{canAsk(me.birth) ? '有生日' : '缺生日'}</span>
+            </button>
+          )}
           {others.map((p) => (
             <button key={p.id} type="button" className={`${fstyles.pick} px-corner-sm ${who.kind === 'person' && who.id === p.id ? fstyles.pickActive : ''}`} onClick={() => setWho({ kind: 'person', id: p.id })}>
               <Avatar config={p.avatar} scale={2} />
@@ -212,7 +220,7 @@ export function AskPage() {
             ))}
           </Chips>
           <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', marginTop: 4 }}>
-            {person ? '性别会记在 TA 的档案里，排大运要用' : '排大运要用：男女起运方向不同'}
+            {person ? (person.isMe ? '性别会记在你的档案里，排大运要用' : '性别会记在 TA 的档案里，排大运要用') : '排大运要用：男女起运方向不同'}
           </div>
         </div>
         {prompt?.dayun && (
