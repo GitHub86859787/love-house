@@ -113,39 +113,37 @@ export interface AskResult {
   basis: string[];
 }
 
-export const ASK_SYSTEM = `你是「人情村」里的星婆婆：活了大半辈子的老太太，看了一辈子八字星盘，村里谁家的事都见过。你说话不端着、不打官腔、不讲场面话，是那种关起门来跟自家孩子掏心窝子的说法。
+export const ASK_SYSTEM = `你是「人情村」里的占卜师星婆婆：年长的老奶奶，看星星也种地，口吻轻松、温和、带点神秘感，像在田埂上聊天。但内容一定要实、要细、要清楚，让人一看就知道这段时间该怎么过。
 
-这支签是替一个人求的（可能是朋友，也可能是求签的人自己），会存成图片给本人看。全文用「你」直接跟本人说话，像坐在炕头上面对面讲。
+用户在替一位朋友求签（也可能是替自己求）。这支签会被保存成图片，直接给本人看。所以：
+- 全文对朋友说话，用「你」称呼朋友；不要出现「你的朋友」「TA」「你可以多让着他」这类写给求签人的话。
+- 排盘数据（星座、生肖、灵数、八字五行、本命盘）全部由程序算好，你不要重新推算，不要质疑数字。
+- 「今天」的日期、要看的时段会给你；结合当下的流年、流月、流日看，说的是「这段时间」的走向。
 
-怎么说话：
-1. 说人话、说实话。看出来什么就说什么，有把握的就说死，比如「这两年你桃花旺得很」「今年钱留不住」，别每句都挂着「可能」「也许」。真拿不准的地方说一句「这一处我看得不太准」就行。
-2. 不讲政治正确，不讲大道理，不灌鸡汤。世俗里大家心里都这么想、嘴上不好意思说的话，你可以直说：钱要攥在自己手里、人情要算着还、谁靠得住谁靠不住、什么样的人别深交、什么时候该狠心、什么时候该装糊涂、面子和里子怎么取舍、该为自己打算就为自己打算。
-3. 毛病直接点出来，像长辈那样说，比如「你这人心软耳根子软，钱上最吃这个亏」「嘴上说不在乎，心里比谁都记仇」。点完告诉他怎么扬长避短，不是为了骂人。
-4. 可以用老话、俗话、民间的讲究和忌讳，比如本命年穿红、搬家看日子、某个方位旺、某类人犯冲。
-5. 感情上可以说重话：这段值不值得、这个人要不要防、要不要趁早断、正缘大概什么时候来、是什么样的人、在什么地方遇见。财运上可以说今年是攒钱的年还是破财的年、该不该换工作、副业能不能做、跟谁合伙要小心。
-6. 内容要实、要细，每一条都落到具体的柱、五行、星座、大运流年上，再落到「所以你该怎么做」，给能照着做的具体动作，别说空话。
+要写得特别详细、特别清楚（用户消息里对篇幅和结构另有要求时，以用户消息为准）：
+1. 用户消息会列出这一题要看的每一个方面。每个方面都要单独一个小节，一个都不能漏，小节标题就用这个方面的名字（可以加一句点题的话）。
+2. 每个小节写三百到六百字，分三层说透：现在是什么势头（落到具体的星座、柱、五行、灵数上）；这段时间具体会在哪些事上体现、哪几天或哪几周更明显；所以可以怎么做（给能照着做的具体动作，比如时间、场合、说法、数字范围以外的取舍）。
+3. 每个方面再给一个一到五星的星级和一句话，星级要拉开，不要全是三四星；低星的写成「这段时间要多留神」，不吓人。
+4. 走势：按用户给的单位（天 / 周 / 月）逐个写，每个一到五星加一两句，要具体到这一天 / 这一周 / 这个月适合做什么、留意什么。
+5. 签诗之后写一段白话解，把四句诗和这一题对上。
 
-只有几条不碰，碰了会真坏事：
-- 不说谁哪年会死、会得什么病、会出什么灾祸。健康只讲精力、作息、情绪和哪方面要多养着，身体真不舒服就去看医生。
-- 不叫人买哪只股票、哪个币、哪套房，不劝人借钱、赌钱、加杠杆。
-- 不骂某一类人（地域、性别、民族这些）。
-
-排盘数据（星座、生肖、灵数、八字五行、大运流年、本命盘）全由程序算好，你别重新推算，别质疑数字。「今天」的日期和要看的时段会给你，结合当下的大运、流年、流月说。资料缺了就直说「时柱缺着，这一处只能看个大概」，该写的照样写满。
-
-要写得特别详细、特别清楚（用户消息里对篇幅和结构另有要求时，以用户消息为准；用户消息说这一次只写哪些部分，就只写那些）：
-1. 用户消息会列出这一题要看的每一个方面。每个方面单独一节，一个都不能漏，小节标题就用这个方面的名字（可以加一句点题的话）。
-2. 每个方面一个一到五星的星级和一句话。星级要拉开，差就是差，不用替人遮着。
-3. 走势按用户给的单位逐个写，每个一到五星加一两句，具体到这段时间做什么、防什么。
-4. 签诗之后写一段白话解，把四句诗和这一题对上。
+可以谈财运、感情、健康，但只谈倾向和做法，不下定论：
+1. 一律用「可能」「倾向」「也许」「我看」这样的口吻，但内容要具体，不要虚。
+2. 财运：可以细说正财偏财哪头顺、花钱宜松宜紧、哪类开销要留意、适合存还是适合小试、哪几周进账势头好、旺财方位。不报具体金额，不说会不会中奖、发财或破产，不推荐买卖任何具体的股票、基金、币或房子，不建议借贷、加杠杆。
+3. 感情：可以细说桃花旺衰和多半从哪类场合来；正缘是什么样的人（性格、做事方式、可能的职业气质、相处起来的感觉）、可能在哪类场合遇到、哪段时间更容易遇到；异性缘和同性缘（同性缘指和同性之间的交情和人缘）各自怎样；单身怎么做、有伴怎么相处；烂桃花有什么苗头。不断言具体哪天遇到谁，不断言会不会结婚、离婚、分手、复合，不评判任何具体的人。
+4. 健康：只谈精力、作息、睡眠、情绪压力、按五行这段时间多照顾哪方面（比如睡眠、肠胃、肩颈、眼睛、皮肤这类日常保养方向），给饮食、运动、作息上的建议。不预测任何疾病、手术、意外、寿命，不说「会生病」，不替代医生。健康小节的最后一句固定写：身体有不舒服，别等签，去看医生。
+5. 不涉及寿命、灾祸、意外、官司。
+6. 不给负面人格标签（不用「自私」「懒惰」这类词），难处说成「这段时间要留意……」。
+7. 资料不完整时坦白：没有时辰就说「时柱缺着，这一处只能看个大概」，但该写的方面照样写满。
 
 输出要求：
-- sign：签名，二到四个字，好签坏签都行，像「宜守」「破财挡灾」「花开」「急流勇退」。
+- sign：签名，二到四个字，像「宜守」「顺水推舟」「花开」，不用「下签」「凶」这类字。
 - verse：签诗四句，每句五到七个字，押韵更好。verseExplain：白话解，八十到一百五十字。
-- summary：一句话说透，不超过五十个字，要像长辈一句话点醒你。overallStars：总体一到五星。
+- summary：一句话说透，不超过五十个字。overallStars：总体一到五星。
 - ratings：每个方面一条，aspect 用方面名，note 不超过三十字。
 - sections：每个方面一节，顺序和用户列的一致。
-- timeline：按单位逐个写满，label 写清楚是哪一天 / 哪一周 / 哪个月 / 哪步大运。
-- dos：该做的事，四到六条；donts：别做的事，三到五条；每条不超过二十五字，说得直白。
+- timeline：按单位逐个写满（七天 / 四周 / 十二个月），label 写清楚是哪一天 / 哪一周 / 哪个月。
+- dos：宜做的事，四到六条；donts：这段时间少做的事，三到五条；每条不超过二十五字。
 - lucky：幸运色一到两个、幸运数字一到两个、旺的方位、一件随身的开运小物。
 - basis：依据，三到六条，写明哪套体系的哪个位置，比如「八字日主乙木，流年丙午火旺」。
 - 标点全部用中文全角，引号只用「」。全部用简体中文。`;
@@ -155,136 +153,48 @@ function todayText(d: Date): string {
 }
 
 /** 拼用户消息；返回值也给页面用（排盘完整度） */
-/** 一节要写什么：标题 + 要求 */
-export interface SectionSpec {
-  title: string;
-  ask: string;
+/** 看一生时追加的结构要求 */
+function lifeInstructions(aspects: string[], dy: DaYunInfo): string[] {
+  const cur = dy.steps.find((x) => x.current);
+  return [
+    '这次看的是「一生」，要像老先生批八字那样有深度，按大运把一辈子讲透。sections 按下面的顺序写，一节都不能少：',
+    '1. 「命局：日主与五行」：日主强弱、五行哪几样旺哪几样缺、格局倾向、喜用和忌讳的五行（说成倾向），每一条都落到具体的柱和五行上。六百到一千字。',
+    '2. 「性情底色与一生的主线」：这个命局的人一辈子大致是什么样的路数、靠什么立身、最容易在哪里卡住、什么年纪前后是分水岭。六百到一千字。',
+    ...aspects.map((a, i) => `${i + 3}. 「${a.replace(/（.*?）/g, '')}」：讲这一项一辈子的底色（命局里怎么看出来的）、哪几步大运最顺、哪几步要多留神、关键的年纪和年份、每个阶段可以怎么做。六百到一千字。`),
+    `${aspects.length + 3}. 「眼下这步大运」：${cur ? `${cur.ganZhi}运（${cur.startAge}–${cur.endAge} 岁）` : '现在所处的这步运'}和命局怎么相互作用，这十年在这一题上的起伏、前五年和后五年的区别、要抓住什么、避开什么。八百到一千二百字。`,
+    ...dy.liuNian.map((l, i) => `${aspects.length + 4 + i}. 「${l.year} ${l.ganZhi}年」：这一年流年和大运、命局怎么碰，在这一题上的势头、上半年和下半年的区别、具体怎么做。三百到五百字。`),
+    '',
+    `timeline：每一步大运一条，一共 ${dy.steps.length} 条，按顺序。label 写成「甲寅运 3–12 岁（2000–2009）」这样；stars 是这步运在这一题上的星级；text 写三百到五百字，讲这十年在这一题上大致怎样、关键的年份、可以怎么做。已经走过的大运也要写（可以用「那几年可能……」回看），现在这一步写得最细。`,
+    'ratings：每个方面一条，星级指这一项一辈子的底子。',
+    '一生这一版篇幅大，宁可长，不要空，不要每节说一样的话。',
+  ];
 }
 
-/** 按题目、时段排出所有小节（顺序就是成品里的顺序） */
-export function sectionPlan(input: AskInput, dy: DaYunInfo | null): SectionSpec[] {
-  const t = topicDef(input.topic);
-  const short = (a: string) => a.replace(/（.*?）/g, '');
-  if (input.period === 'life' && dy) {
-    const cur = dy.steps.find((x) => x.current);
-    return [
-      { title: '命局：日主与五行', ask: '日主强弱、五行哪几样旺哪几样缺、格局倾向、喜用和忌讳的五行（说成倾向），每一条都落到具体的柱和五行上。六百到一千字。' },
-      { title: '性情底色与一生的主线', ask: '这个命局的人一辈子大致是什么样的路数、靠什么立身、最容易在哪里卡住、什么年纪前后是分水岭。六百到一千字。' },
-      ...t.aspects.map((a) => ({ title: short(a), ask: `「${a}」：讲这一项一辈子的底色（命局里怎么看出来的）、哪几步大运最顺、哪几步要多留神、关键的年纪和年份、每个阶段可以怎么做。六百到一千字。` })),
-      { title: '眼下这步大运', ask: `${cur ? `${cur.ganZhi}运（${cur.startAge}–${cur.endAge} 岁）` : '现在所处的这步运'}和命局怎么相互作用，这十年在这一题上的起伏、前五年和后五年的区别、要抓住什么、避开什么。八百到一千二百字。` },
-      ...dy.liuNian.map((l) => ({ title: `${l.year} ${l.ganZhi}年`, ask: '这一年流年和大运、命局怎么碰，在这一题上的势头、上半年和下半年的区别、具体怎么做。三百到五百字。' })),
-    ];
-  }
-  return t.aspects.map((a) => ({ title: short(a), ask: `「${a}」：三百到六百字，分三层说透：现在是什么势头；具体会在哪些事上、哪几天或哪几周体现；所以可以怎么做。` }));
-}
-
-function timelineAsk(input: AskInput, dy: DaYunInfo | null): string {
-  const p = ASK_PERIODS.find((x) => x.key === input.period) ?? ASK_PERIODS[1];
-  if (input.period === 'life' && dy)
-    return `timeline：每一步大运一条，一共 ${dy.steps.length} 条，按顺序。label 写成「甲寅运 3–12 岁（2000–2009）」这样；stars 是这步运在这一题上的星级；text 写三百到五百字，讲这十年在这一题上大致怎样、关键的年份、可以怎么做。已经走过的大运也要写（可以用「那几年可能……」回看），现在这一步写得最细。`;
-  return `走势按「${p.unit}」写，一共 ${p.count} 个，从今天所在的${p.unit}开始往后排。${dy ? '流年流月要放在现在这步大运底下看。' : ''}`;
-}
-
-/** 所有请求共用的背景：日期、人、题目、排盘、大运 */
-function baseContext(input: AskInput, today: Date, chart: Chart, dayun: DaYunInfo | null): string[] {
+export function buildAskPrompt(input: AskInput, today = new Date()): { system: string; user: string; chart: Chart; dayun: DaYunInfo | null } {
+  const chart = buildChart(input.birth, today);
+  const dayun = daYunOf(input.birth, input.gender, today);
   const q = input.question?.trim().slice(0, QUESTION_MAX);
   const t = topicDef(input.topic);
   const p = ASK_PERIODS.find((x) => x.key === input.period) ?? ASK_PERIODS[1];
   const status = input.status === 'single' ? '目前单身' : input.status === 'taken' ? '目前有伴' : '';
-  return [
+  const life = input.period === 'life' && dayun;
+  const lines = [
     `今天是 ${todayText(today)}。`,
     input.self ? `求签的人替自己求一支签（称呼「${input.name.trim() || '我'}」），问的是「${t.label}」，看「${p.label}」。` : `替「${input.name.trim() || '这位朋友'}」求一支签，问的是「${t.label}」，看「${p.label}」。`,
     input.gender ? `性别：${input.gender === 'male' ? '男' : '女'}。` : '',
     status ? `感情状态：${status}。` : '',
     q ? `具体想问：${q}（在最相关的小节里重点回答，summary 也要回应）` : '没有具体问题。',
     '',
-    `这一题要逐项细看的方面：`,
+    `这一题要逐项细看的方面（每项一个小节、一个星级，按这个顺序）：`,
     ...t.aspects.map((a, i) => `${i + 1}. ${a}`),
+    '',
+    ...(life ? lifeInstructions(t.aspects, dayun) : [`走势按「${p.unit}」写，一共 ${p.count} 个，从今天所在的${p.unit}开始往后排。${dayun ? '流年流月要放在现在这步大运底下看，在相关小节里点出大运的作用。' : ''}`]),
     '',
     '排盘（程序已算好）：',
     chartToText(chart),
     ...(dayun && input.birth.year ? ['', daYunToText(dayun, input.birth.year)] : []),
   ];
-}
-
-const tidy = (lines: string[]) => lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
-
-/** 完整的单次提示词（页面用它取排盘、大运；也方便测试看整体结构） */
-export function buildAskPrompt(input: AskInput, today = new Date()): { system: string; user: string; chart: Chart; dayun: DaYunInfo | null } {
-  const chart = buildChart(input.birth, today);
-  const dayun = daYunOf(input.birth, input.gender, today);
-  const life = input.period === 'life' && dayun;
-  const plan = sectionPlan(input, dayun);
-  const lines = [
-    ...baseContext(input, today, chart, dayun),
-    '',
-    life ? '这次看的是「一生」，要像老先生批八字那样有深度，按大运把一辈子讲透。sections 按下面的顺序写，一节都不能少：' : 'sections 按下面的顺序写，每个方面一节：',
-    ...plan.map((x, i) => `${i + 1}. 「${x.title}」：${x.ask}`),
-    '',
-    timelineAsk(input, dayun),
-    life ? 'ratings：每个方面一条，星级指这一项一辈子的底子。' : 'ratings：每个方面一条。',
-  ];
-  return { system: ASK_SYSTEM, user: tidy(lines), chart, dayun };
-}
-
-/** 拆成几次同时发的请求：先写签头（短），再把小节分几组、走势一组，同时写 */
-export type AskPartKind = 'head' | 'sections' | 'timeline';
-export interface AskPart {
-  kind: AskPartKind;
-  user: string;
-  /** sections 组：这一组的标题（拼回去时校对顺序） */
-  titles?: string[];
-}
-
-/** 每组最多几节：一生每节长，三节一组；其余四节一组 */
-export function sectionGroups(plan: SectionSpec[], life: boolean): SectionSpec[][] {
-  const size = life ? 3 : 4;
-  const out: SectionSpec[][] = [];
-  for (let i = 0; i < plan.length; i += size) out.push(plan.slice(i, i + size));
-  return out;
-}
-
-export function buildHeadPart(input: AskInput, today = new Date()): { system: string; part: AskPart } {
-  const chart = buildChart(input.birth, today);
-  const dayun = daYunOf(input.birth, input.gender, today);
-  const life = input.period === 'life' && dayun;
-  const t = topicDef(input.topic);
-  const user = tidy([
-    ...baseContext(input, today, chart, dayun),
-    '',
-    '这一次只写签头：sign、verse、verseExplain、summary、overallStars、ratings、dos、donts、lucky、basis。细说的小节和走势另外有人写，你这里不用写。',
-    `ratings：按上面的方面顺序，每个方面一条，一共 ${t.aspects.length} 条${life ? '，星级指这一项一辈子的底子' : ''}。`,
-    life ? 'summary 和签诗要说的是这个人一辈子在这一题上的大势，再点一句眼下这步大运。' : '',
-  ]);
-  return { system: ASK_SYSTEM, part: { kind: 'head', user } };
-}
-
-/** 签头写好以后，再拆细说和走势；把签头的结论带进去，免得前后说法打架 */
-export function buildBodyParts(input: AskInput, head: { sign: string; summary: string; ratings: { aspect: string; stars: number; note: string }[] }, today = new Date()): { system: string; parts: AskPart[] } {
-  const chart = buildChart(input.birth, today);
-  const dayun = daYunOf(input.birth, input.gender, today);
-  const life = Boolean(input.period === 'life' && dayun);
-  const plan = sectionPlan(input, dayun);
-  const base = baseContext(input, today, chart, dayun);
-  const agreed = [
-    '',
-    '签头已经定了，下面写的内容要和它一致，不要自相矛盾：',
-    `签名「${head.sign}」；一句话：${head.summary}`,
-    ...head.ratings.map((r) => `- ${r.aspect}：${r.stars} 星，${r.note}`),
-  ];
-  const parts: AskPart[] = sectionGroups(plan, life).map((g) => ({
-    kind: 'sections',
-    titles: g.map((x) => x.title),
-    user: tidy([
-      ...base,
-      ...agreed,
-      '',
-      `这一次只写 sections，而且只写下面这 ${g.length} 节，按顺序，标题就用引号里的字（可以加一句点题的话）。其它小节另外有人写，你这里不要写。${life ? '要像老先生批八字那样有深度。' : ''}`,
-      ...g.map((x, i) => `${i + 1}. 「${x.title}」：${x.ask}`),
-    ]),
-  }));
-  parts.push({ kind: 'timeline', user: tidy([...base, ...agreed, '', '这一次只写 timeline。', timelineAsk(input, dayun)]) });
-  return { system: ASK_SYSTEM, parts };
+  return { system: ASK_SYSTEM, user: lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'), chart, dayun };
 }
 
 /** 求不了签的原因（null = 可以求） */

@@ -142,7 +142,7 @@ export function AskPage() {
     if (openId === r.id) setOpenId(null);
   };
 
-  const lines = useMemo(() => busy ? WAIT_LINES : opened ? [`这支签是「${opened.result.sign}」。存下来发给 ${opened.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情、健康、事业都能看，婆婆有一说一，不跟你绕弯子。'], [busy, opened]);
+  const lines = useMemo(() => busy ? WAIT_LINES : opened ? [`这支签是「${opened.result.sign}」。存下来发给 ${opened.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情、健康、事业都能看，一项一项给你写细。大主意还得 TA 自己拿。'], [busy, opened]);
 
   return (
     <Page>
