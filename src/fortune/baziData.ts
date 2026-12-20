@@ -334,7 +334,7 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
   };
   if (topic === 'wealth' || topic === 'overall') {
     show('财星（日主所克，钱）', '财');
-    show('食伤（生财之源，靠本事和产出挣钱）', '食伤');
+    show('食伤（生财之源）', '食伤');
     show('比劫（分财夺财，朋友同辈、合伙）', '比劫');
     const ku = KU[caiWx];
     const natal = [b.year.zhi, b.month.zhi, b.day.zhi, b.hour?.zhi];

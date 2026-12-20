@@ -89,3 +89,12 @@ describe('复制全文', () => {
     expect(t.indexOf('正文A')).toBeLessThan(t.indexOf('正文B'));
   });
 });
+
+describe('财运讲运，不预设职业', () => {
+  it('方面里没有工资、副业、奖金；规矩里不许预设上班族', () => {
+    const a = topicDef('wealth').aspects.join('|');
+    for (const k of ['工资', '本职', '副业', '奖金']) expect(a).not.toContain(k);
+    expect(a).toContain('财运的势头');
+    expect(ASK_SYSTEM).toMatch(/不要预设这个人是上班的、做生意的还是学生/);
+  });
+});
