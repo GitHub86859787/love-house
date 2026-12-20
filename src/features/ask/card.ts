@@ -189,19 +189,20 @@ export function drawAskCard(canvas: HTMLCanvasElement, d: AskCardData, dpr = 2):
     drawStars(ctx, r.overallStars, ASK_CARD_W - PAD - STARS_W * 2, y + 2, 2);
   });
   for (const rt of r.ratings) {
-    const name = rt.aspect.replace(/（.*?）/g, '');
+    const nameLines = wrapText(rt.aspect.replace(/（.*?）/g, ''), INNER - STARS_W - 12, measure(13));
     const noteLines = wrapText(rt.note, INNER - 12, measure(11));
-    const rowH = 20 + noteLines.length * 16 + 6;
+    const nameH = nameLines.length * 18;
+    const rowH = nameH + 2 + noteLines.length * 16 + 6;
     push(rowH, (ctx, y) => {
       ctx.font = FONT(13);
       ctx.fillStyle = C.ink;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(name, PAD, y + 2);
+      nameLines.forEach((l, i) => ctx.fillText(l, PAD, y + 2 + i * 18));
       drawStars(ctx, rt.stars, ASK_CARD_W - PAD - STARS_W, y + 4);
       ctx.font = FONT(11);
       ctx.fillStyle = C.inkSoft;
-      noteLines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + 20 + i * 16));
+      noteLines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + nameH + 2 + i * 16));
     });
   }
   gap(16);
@@ -209,14 +210,16 @@ export function drawAskCard(canvas: HTMLCanvasElement, d: AskCardData, dpr = 2):
   gap(10);
   // 小节
   for (const s of r.sections) {
-    push(24, (ctx, y) => {
+    // 标题可能很长（AI 会在后面加一句点题的话），按宽度折行，别画出卡外
+    const titleLines = wrapText(s.title, INNER - 12, measure(14));
+    push(titleLines.length * 21 + 3, (ctx, y) => {
       ctx.fillStyle = C.goldDark;
       ctx.fillRect(PAD, y + 5, 6, 6);
       ctx.font = FONT(14);
       ctx.fillStyle = C.woodDark;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(s.title, PAD + 12, y);
+      titleLines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + i * 21));
     });
     textLines(s.body, 13, C.ink, 21);
     gap(14);
@@ -227,17 +230,19 @@ export function drawAskCard(canvas: HTMLCanvasElement, d: AskCardData, dpr = 2):
     gap(8);
     for (const t of r.timeline) {
       const lines = wrapText(t.text, INNER - 12, measure(12));
-      const rowH = 20 + lines.length * 18 + 6;
+      const labelLines = wrapText(t.label, INNER - STARS_W - 12, measure(13));
+      const labelH = labelLines.length * 18;
+      const rowH = labelH + 2 + lines.length * 18 + 6;
       push(rowH, (ctx, y) => {
         ctx.font = FONT(13);
         ctx.fillStyle = C.woodDark;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(t.label, PAD, y + 2);
+        labelLines.forEach((l, i) => ctx.fillText(l, PAD, y + 2 + i * 18));
         drawStars(ctx, t.stars, ASK_CARD_W - PAD - STARS_W, y + 4);
         ctx.font = FONT(12);
         ctx.fillStyle = C.ink;
-        lines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + 20 + i * 18));
+        lines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + labelH + 2 + i * 18));
       });
     }
     gap(14);

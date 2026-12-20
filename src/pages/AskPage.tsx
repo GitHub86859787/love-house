@@ -293,7 +293,6 @@ export function AskPage() {
         <Inset key={j.id}>
           <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>
             正在写：替{j.name || '朋友'}求的「{j.topicName}」· {periodLabel(j.period)} · 已写 {j.chars} 字
-            <div>{j.period === 'life' ? '一生详批分几路同时写，一般两三分钟。' : '一般一两分钟。'}可以去别的页面，写好了会提醒你，签会存在下面「看过的签」里。</div>
           </div>
           <Button size="small" variant="ghost" style={{ marginTop: 6 }} onClick={() => cancelAskJob(j.id)}>
             不等了
