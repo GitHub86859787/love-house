@@ -19,6 +19,7 @@ const SettingsPage = lazyRetry(() => import('@/pages/SettingsPage').then((m) => 
 const CollectionPage = lazyRetry(() => import('@/pages/CollectionPage').then((m) => ({ default: m.CollectionPage })), 'CollectionPage');
 const FortunePage = lazyRetry(() => import('@/pages/FortunePage').then((m) => ({ default: m.FortunePage })), 'FortunePage');
 const SelfCheckPage = lazyRetry(() => import('@/pages/SelfCheckPage').then((m) => ({ default: m.SelfCheckPage })), 'SelfCheckPage');
+const AskPage = lazyRetry(() => import('@/pages/AskPage').then((m) => ({ default: m.AskPage })), 'AskPage');
 const ReviewPage = lazyRetry(() => import('@/pages/ReviewPage').then((m) => ({ default: m.ReviewPage })), 'ReviewPage');
 const PreviewPage = lazyRetry(() => import('@/features/village/preview/PreviewPage').then((m) => ({ default: m.PreviewPage })), 'PreviewPage');
 
@@ -44,6 +45,7 @@ const router = createHashRouter([
       { path: '/fortune', element: L(<FortunePage />) },
       { path: '/selfcheck', element: L(<SelfCheckPage />) },
       { path: '/review', element: L(<ReviewPage />) },
+      { path: '/ask', element: L(<AskPage />) },
       { path: '/preview', element: L(<PreviewPage />) },
       { path: '/collection', element: L(<CollectionPage />) },
       { path: '/settings', element: L(<SettingsPage />) },

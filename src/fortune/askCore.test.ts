@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { ASK_SYSTEM, ASK_TOPICS, QUESTION_MAX, buildAskPrompt, canAsk, wrapText } from './askCore';
+
+describe('帮 TA 看看 · 提示词', () => {
+  it('财运和感情运放开，但只谈倾向：不报金额、不荐买卖、不断言婚恋结果；健康寿命灾祸仍不碰', () => {
+    expect(ASK_TOPICS.map((t) => t.key)).toEqual(expect.arrayContaining(['wealth', 'love']));
+    expect(ASK_SYSTEM).toMatch(/不报具体金额/);
+    expect(ASK_SYSTEM).toMatch(/不推荐买卖任何具体的股票/);
+    expect(ASK_SYSTEM).toMatch(/不断言会不会结婚、离婚、分手、复合/);
+    expect(ASK_SYSTEM).toMatch(/不涉及健康、寿命、疾病、灾祸/);
+    expect(ASK_SYSTEM).toMatch(/不给负面人格标签/);
+  });
+
+  it('写给朋友本人看：用「你」称呼，不出现写给求签人的话', () => {
+    expect(ASK_SYSTEM).toMatch(/用「你」称呼朋友/);
+  });
+
+  it('用户消息带日期、称呼、题目、时段、排盘；具体问题截到上限', () => {
+    const today = new Date(2026, 11, 20);
+    const long = '问'.repeat(QUESTION_MAX + 20);
+    const { user, chart } = buildAskPrompt({ name: '小美', birth: { year: 1998, month: 3, day: 12 }, topic: 'wealth', period: 'month', question: long }, today);
+    expect(user).toContain('2026年12月20日');
+    expect(user).toContain('「小美」');
+    expect(user).toContain('「财运」');
+    expect(user).toContain('「这个月」');
+    expect(user).toContain('星座：双鱼座');
+    expect(user).toContain('问'.repeat(QUESTION_MAX));
+    expect(user).not.toContain('问'.repeat(QUESTION_MAX + 1));
+    expect(chart.level).toBeGreaterThanOrEqual(2);
+  });
+
+  it('只有月日也能看；没生日不能看', () => {
+    expect(canAsk({ month: 5, day: 1 })).toBe(true);
+    expect(canAsk(undefined)).toBe(false);
+    expect(canAsk({ month: 0, day: 1 })).toBe(false);
+  });
+});
+
+describe('签卡换行', () => {
+  const measure = (t: string) => [...t].length * 10;
+  it('按宽度切行，长文不丢字', () => {
+    const s = '这段时间适合守成不适合冒进花钱宜紧不宜松';
+    const lines = wrapText(s, 50, measure);
+    expect(lines.every((l) => measure(l) <= 60)).toBe(true);
+    expect(lines.join('')).toBe(s);
+  });
+  it('标点不落在行首', () => {
+    const lines = wrapText('一二三四五，六七八九十。', 50, measure);
+    expect(lines.some((l) => /^[，。]/.test(l))).toBe(false);
+  });
+  it('段末标点挤进上一行时不多出空行', () => {
+    expect(wrapText('一二三四五。', 50, measure)).toEqual(['一二三四五。']);
+  });
+  it('换行符分段', () => {
+    expect(wrapText('甲\n乙', 100, measure)).toEqual(['甲', '乙']);
+  });
+});

@@ -1,0 +1,247 @@
+/**
+ * 「帮 TA 看看」：替朋友求一支签。可以选村里的人，也可以临时填个生日（不保存）。
+ * 结果画成一张长图，一键存图发给朋友；不写进数据库，不参与任何计分。
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '@/db/db';
+import type { Birth, Person } from '@/db/types';
+import { Page, PageHeader } from '@/app/Layout';
+import { Panel, Inset } from '@/ui/Panel';
+import { Button } from '@/ui/Button';
+import { Chip, Chips, Field, Input, Row, Select, Textarea } from '@/ui/Field';
+import { useToast } from '@/ui/Toast';
+import { Avatar } from '@/pixel/avatar/Avatar';
+import { useAi } from '@/features/ai/useAi';
+import { friendlyError } from '@/ai/client';
+import { play } from '@/audio/sound';
+import { FORTUNE_TELLER } from '@/config/fortune-prompt';
+import { DialogueBox } from '@/features/fortune/DialogueBox';
+import { SHICHEN_OPTIONS } from '@/fortune/chart';
+import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, buildAskPrompt, canAsk, topicLabel, type AskPeriod, type AskResult, type AskTopic } from '@/fortune/askCore';
+import { askFortune } from '@/fortune/ask';
+import { drawAskCard, ASK_CARD_W } from '@/features/ask/card';
+import { ensureFont } from '@/features/review/card';
+import { saveFile } from '@/features/backup/file';
+import fstyles from './FortunePage.module.css';
+
+type Who = { kind: 'person'; id: string } | { kind: 'temp' };
+
+const WAIT_LINES = ['我摇一摇签筒……', '这支签有点意思，让我再看两眼。', '星星今晚挺亮，你等等。'];
+
+export function AskPage() {
+  const nav = useNavigate();
+  const [params] = useSearchParams();
+  const toast = useToast();
+  const ai = useAi();
+  const persons = useLiveQuery(() => db.persons.toArray(), []);
+  const others = useMemo(() => (persons ?? []).filter((p) => !p.isMe).sort((a, b) => b.affection - a.affection), [persons]);
+
+  const [who, setWho] = useState<Who>(() => (params.get('person') ? { kind: 'person', id: params.get('person')! } : { kind: 'temp' }));
+  const [tempName, setTempName] = useState('');
+  const [tempY, setTempY] = useState('');
+  const [tempM, setTempM] = useState('');
+  const [tempD, setTempD] = useState('');
+  const [tempLunar, setTempLunar] = useState(false);
+  const [tempHour, setTempHour] = useState('');
+  const [topic, setTopic] = useState<AskTopic>('wealth');
+  const [period, setPeriod] = useState<AskPeriod>('month');
+  const [question, setQuestion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ r: AskResult; name: string; person: Person | null; topic: AskTopic; period: AskPeriod; question: string; date: Date } | null>(null);
+  const [cardUrl, setCardUrl] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // 没有人可选时默认临时填
+  useEffect(() => {
+    if (persons && who.kind === 'person' && !persons.some((p) => p.id === who.id)) setWho({ kind: 'temp' });
+  }, [persons, who]);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const person = who.kind === 'person' ? (persons ?? []).find((p) => p.id === who.id) ?? null : null;
+  const tempBirth: Birth | undefined = useMemo(() => {
+    const m = Number(tempM), d = Number(tempD);
+    if (!m || !d) return undefined;
+    const b: Birth = { month: m, day: d, isLunar: tempLunar || undefined };
+    if (tempY && Number(tempY) > 1900) b.year = Number(tempY);
+    if (tempHour !== '' && b.year) b.hour = Number(tempHour);
+    return b;
+  }, [tempY, tempM, tempD, tempLunar, tempHour]);
+  const birth = person ? person.birth : tempBirth;
+  const name = person ? person.nickname || person.name : tempName.trim();
+  const level = birth ? buildAskPrompt({ name, birth, topic, period }).chart.level : 0;
+  const ready = canAsk(birth) && ai.available && !busy;
+
+  const go = async () => {
+    if (!birth || !canAsk(birth)) return;
+    play('pop');
+    setBusy(true);
+    setResult(null);
+    setCardUrl(null);
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    try {
+      const r = await askFortune({ name, birth, topic, period, question }, ai.model, ac.signal);
+      setResult({ r, name, person, topic, period, question: question.trim(), date: new Date() });
+      play('done');
+    } catch (e) {
+      if (!ac.signal.aborted) toast(friendlyError(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 结果出来就画卡
+  useEffect(() => {
+    if (!result) return;
+    let alive = true;
+    ensureFont().then(() => {
+      if (!alive) return;
+      const c = canvasRef.current ?? document.createElement('canvas');
+      canvasRef.current = c;
+      drawAskCard(c, { name: result.name, avatar: result.person?.avatar, topic: result.topic, period: result.period, question: result.question, result: result.r, date: result.date }, 2);
+      setCardUrl(c.toDataURL('image/png'));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [result]);
+
+  const save = async () => {
+    const c = canvasRef.current;
+    if (!c || !result) return;
+    try {
+      const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('存图失败');
+      const how = await saveFile(blob, `星婆婆的签-${result.name || '朋友'}-${topicLabel(result.topic)}.png`);
+      toast(how === 'shared' ? '已交给系统分享，可以存到相册或直接发给 TA' : '图片已下载');
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') toast('取消了');
+      else toast(e instanceof Error ? e.message : '存图失败', 'error');
+    }
+  };
+
+  const lines = useMemo(() => busy ? WAIT_LINES : result ? [`这支签是「${result.r.sign}」。存下来发给 ${result.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情都能看，我只说个倾向和做法，大主意还得 TA 自己拿。'], [busy, result]);
+
+  return (
+    <Page>
+      <PageHeader title="帮 TA 看看" subtitle={`替人求签 · ${FORTUNE_TELLER.name}`} left={<Button variant="ghost" iconName="back" aria-label="返回" onClick={() => nav('/fortune')} />} />
+
+      <DialogueBox speaker={FORTUNE_TELLER.name} lines={lines} resetKey={busy ? 1 : result ? 2 : 0} />
+
+      {!ai.available && (
+        <Inset>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>我这儿的灯还没点上呢。去设置里打开 AI 助手、填上 Key，才能求签。</div>
+          <Button size="small" variant="ghost" style={{ marginTop: 8 }} onClick={() => nav('/settings')}>
+            去设置
+          </Button>
+        </Inset>
+      )}
+
+      <Panel title="替谁问" tight>
+        <div className={fstyles.picker}>
+          <button type="button" className={`${fstyles.pick} px-corner-sm ${who.kind === 'temp' ? fstyles.pickActive : ''}`} onClick={() => setWho({ kind: 'temp' })}>
+            <span style={{ width: 48, height: 48, display: 'grid', placeItems: 'center', fontSize: 24 }}>？</span>
+            <span className={fstyles.pickName}>临时填</span>
+            <span className={fstyles.level}>不保存</span>
+          </button>
+          {others.map((p) => (
+            <button key={p.id} type="button" className={`${fstyles.pick} px-corner-sm ${who.kind === 'person' && who.id === p.id ? fstyles.pickActive : ''}`} onClick={() => setWho({ kind: 'person', id: p.id })}>
+              <Avatar config={p.avatar} scale={2} />
+              <span className={fstyles.pickName}>{p.nickname || p.name}</span>
+              <span className={fstyles.level}>{canAsk(p.birth) ? '有生日' : '缺生日'}</span>
+            </button>
+          ))}
+        </div>
+
+        {who.kind === 'temp' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+            <Field label="签上写的称呼">
+              <Input value={tempName} maxLength={12} placeholder="比如：小美" onChange={(e) => setTempName(e.target.value)} />
+            </Field>
+            <Field label="生日" hint="年份和时辰知道就填，看得更细；不知道也能看个大概">
+              <Row>
+                <Input inputMode="numeric" placeholder="年（可选）" value={tempY} onChange={(e) => setTempY(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+                <Input inputMode="numeric" placeholder="月" value={tempM} onChange={(e) => setTempM(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+                <Input inputMode="numeric" placeholder="日" value={tempD} onChange={(e) => setTempD(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+              </Row>
+            </Field>
+            <Row>
+              <Select value={tempLunar ? 'lunar' : 'solar'} onChange={(e) => setTempLunar(e.target.value === 'lunar')}>
+                <option value="solar">公历</option>
+                <option value="lunar">农历</option>
+              </Select>
+              <Select value={tempHour} disabled={!tempY} onChange={(e) => setTempHour(e.target.value)}>
+                <option value="">{tempY ? '时辰不知道' : '填了年份才能选时辰'}</option>
+                {SHICHEN_OPTIONS.map((s) => (
+                  <option key={s.zhi} value={s.hour}>
+                    {s.label} {s.range}
+                  </option>
+                ))}
+              </Select>
+            </Row>
+          </div>
+        )}
+
+        {person && !canAsk(person.birth) && (
+          <Inset style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>{FORTUNE_TELLER.noBirth}</div>
+            <Button size="small" variant="ghost" style={{ marginTop: 8 }} onClick={() => nav(`/person/${person.id}/edit`)}>
+              去填 {person.nickname || person.name} 的生日
+            </Button>
+          </Inset>
+        )}
+      </Panel>
+
+      <Panel title="问什么" tight>
+        <Chips>
+          {ASK_TOPICS.map((t) => (
+            <Chip key={t.key} active={topic === t.key} onClick={() => setTopic(t.key)}>
+              {t.label}
+            </Chip>
+          ))}
+        </Chips>
+        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', margin: '6px 0 10px' }}>{ASK_TOPICS.find((t) => t.key === topic)?.hint}</div>
+        <Chips>
+          {ASK_PERIODS.map((p) => (
+            <Chip key={p.key} active={period === p.key} onClick={() => setPeriod(p.key)}>
+              {p.label}
+            </Chip>
+          ))}
+        </Chips>
+        <div style={{ marginTop: 10 }}>
+          <Field label="具体想问（可选）" hint={`${question.length} / ${QUESTION_MAX}`}>
+            <Textarea rows={2} maxLength={QUESTION_MAX} value={question} placeholder="比如：年底换工作合不合适" onChange={(e) => setQuestion(e.target.value)} />
+          </Field>
+        </div>
+      </Panel>
+
+      <Button variant="primary" block disabled={!ready} onClick={go}>
+        {busy ? '婆婆在摇签……' : `求一签${level ? ` · 排盘 L${level}` : ''}`}
+      </Button>
+      {busy && (
+        <Button variant="ghost" block onClick={() => abortRef.current?.abort()}>
+          不等了
+        </Button>
+      )}
+
+      {result && (
+        <Panel title={`「${result.r.sign}」`} tight>
+          {cardUrl ? <img src={cardUrl} alt={`星婆婆替 ${result.name} 求的签`} style={{ width: '100%', maxWidth: ASK_CARD_W, display: 'block', margin: '0 auto', imageRendering: 'pixelated' }} /> : <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>正在画签……</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+            <Button variant="primary" block disabled={!cardUrl} onClick={save}>
+              存成一张图
+            </Button>
+            <Button variant="ghost" block disabled={busy} onClick={go}>
+              再摇一支
+            </Button>
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--ink-soft)', marginTop: 6 }}>签不保存在村里，也不影响任何心数和任务。</div>
+        </Panel>
+      )}
+    </Page>
+  );
+}
