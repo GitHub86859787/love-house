@@ -6,7 +6,7 @@
 import type { Birth } from '@/db/types';
 import { buildChart, chartToText, type Chart } from './chart';
 import { daYunOf, daYunToText, type DaYunInfo, type Gender } from './dayun';
-import { baziDetailText } from './baziData';
+import { baziDetailText, topicFocusText } from './baziData';
 
 export type AskTopic = 'wealth' | 'love' | 'career' | 'health' | 'people' | 'study' | 'family' | 'overall';
 export type AskPeriod = 'life' | 'year' | 'month' | 'week';
@@ -141,6 +141,10 @@ export const ASK_SYSTEM = `你是「人情村」里的占卜师星婆婆：年�
 1. 用户消息里的「命盘细节」是程序算好的：藏干、十神、五行力量、旺衰依据、冲合刑害、流年表、流月、流日。提到哪一年就用流年表里那一年的干支；冲合刑害只说表里标出来的，表里没有的关系不要说；不要自己推算干支。
 2. 身强还是身弱、喜用和忌讳的五行，看五行力量和旺衰依据定下来，全篇照这个说，不要前面说身不弱、后面又说要靠运来帮身。同一步大运、同一年在不同小节里的好坏要一致；同一个方位、同一样五行，不能这里说要补、那里又说要避。
 
+只谈这一题：
+1. 问的是哪一题就只看哪一题，用户消息里的「这一题的专项看点」就是这一题该看的盘：比如问财运，就围着财星、财库、食伤生财、比劫夺财、身能不能担财和这几样被大运流年引动的年份来讲。
+2. 命局只讲跟这一题有关的那部分；性格、感情、健康这些别的事，只有直接影响这一题时才提一句，不展开。每个小节、每步大运、每一年都要落回这一题上。
+
 说具体的，不说谁都成立的话：
 1. 每一个判断都写出在盘里的出处：哪一柱、哪个十神、哪步大运、哪一年和原局怎么冲合。
 2. 不说放在谁身上都成立的话，比如「你心软」「人前开朗、夜里想得多」「怕尴尬」这类，要说就落到盘里的出处，并说出这一点在你身上具体会怎么表现。
@@ -162,14 +166,50 @@ function todayText(d: Date): string {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
-/** 拼用户消息；返回值也给页面用（排盘完整度） */
+/** 看一生时开头两节：按题目换成这一题的看法，不讲泛泛的命局和性格 */
+const LIFE_OPENERS: Record<AskTopic, [string, string]> = {
+  wealth: [
+    '「财在命里：财星、财库与身能不能担财」：财星在哪、透不透、有没有根，食伤能不能生财，比劫会不会夺财，财库在不在、开没开，日主担不担得起这些财；一生是正财路还是偏财路，钱从哪类事上来。六百到一千字。',
+    '「你和钱的缘分：一生财路的起落」：这一辈子财上是先苦后甜还是先甜后苦、哪个年纪是财上的分水岭、最容易在哪类事上破财；性格只讲跟钱直接有关的那部分。六百到一千字。',
+  ],
+  love: [
+    '「情在命里：配偶星、夫妻宫与桃花」：配偶星在哪、旺不旺、和日主是生是克，夫妻宫坐什么、被冲被合没有，桃花在哪、旺不旺；正缘大概是什么样的人。六百到一千字。',
+    '「你的情路：一生感情的起落」：感情上早还是晚、哪几个年纪是关口、最容易栽在哪类人哪类事上；性格只讲跟感情直接有关的那部分。六百到一千字。',
+  ],
+  career: [
+    '「事业在命里：官杀、印绶与食伤」：官杀、印、食伤各在哪、旺不旺、怎么配合，适合在体制里往上走还是靠手艺和产出吃饭，月柱的事业环境怎样。六百到一千字。',
+    '「你吃哪碗饭：一生事业的起落」：适合的行当和角色、哪个年纪起势、哪几个年纪是转折；性格只讲跟事业直接有关的那部分。六百到一千字。',
+  ],
+  health: [
+    '「身体在命里：五行偏枯与日主强弱」：哪样五行太旺、哪样太弱，对应日常要多养的方面，七杀攻不攻身，印星护不护身。六百到一千字。',
+    '「你该怎么养：一生精力的起落」：哪几个年纪精力最好、哪几段最容易透支，作息、饮食、运动上一辈子该守的规矩。六百到一千字。',
+  ],
+  people: [
+    '「人缘在命里：比劫、印星与官杀」：朋友同辈多不多、帮你还是分你，贵人从哪来，上司和规矩对你是压还是托。六百到一千字。',
+    '「你的人缘：一生人际的起落」：哪几个年纪贵人多、哪几段容易犯小人、该跟哪类人深交；性格只讲跟人际直接有关的那部分。六百到一千字。',
+  ],
+  study: [
+    '「读书在命里：印星与食伤」：印星和食伤在哪、旺不旺，靠死记还是靠悟性，适合学什么。六百到一千字。',
+    '「你的学运：一生读书考试的起落」：哪几个年纪考运好、哪几段容易分心，怎么学最对路。六百到一千字。',
+  ],
+  family: [
+    '「家在命里：父母、配偶、子女各在哪」：印星（母）、财星（父）、夫妻宫、子女宫各坐什么、和日主的关系，祖上（年柱）给的底子。六百到一千字。',
+    '「你的家：一生家里事的起落」：哪几个年纪家里事多、哪几段要多顾家、跟哪位家里人缘分最深；性格只讲跟家直接有关的那部分。六百到一千字。',
+  ],
+  overall: [
+    '「命局：日主与五行」：日主强弱、五行哪几样旺哪几样缺、格局倾向、喜用和忌讳的五行（说成倾向），每一条都落到具体的柱和五行上。六百到一千字。',
+    '「性情底色与一生的主线」：这个命局的人一辈子大致是什么样的路数、靠什么立身、最容易在哪里卡住、什么年纪前后是分水岭。六百到一千字。',
+  ],
+};
+
 /** 看一生时追加的结构要求 */
-function lifeInstructions(aspects: string[], dy: DaYunInfo): string[] {
+function lifeInstructions(aspects: string[], dy: DaYunInfo, topic: AskTopic): string[] {
   const cur = dy.steps.find((x) => x.current);
+  const [o1, o2] = LIFE_OPENERS[topic];
   return [
     '这次看的是「一生」，要像老先生批八字那样有深度，按大运把一辈子讲透。sections 按下面的顺序写，一节都不能少：',
-    '1. 「命局：日主与五行」：日主强弱、五行哪几样旺哪几样缺、格局倾向、喜用和忌讳的五行（说成倾向），每一条都落到具体的柱和五行上。六百到一千字。',
-    '2. 「性情底色与一生的主线」：这个命局的人一辈子大致是什么样的路数、靠什么立身、最容易在哪里卡住、什么年纪前后是分水岭。六百到一千字。',
+    `1. ${o1}`,
+    `2. ${o2}`,
     ...aspects.map((a, i) => `${i + 3}. 「${a.replace(/（.*?）/g, '')}」：讲这一项一辈子的底色（命局里怎么看出来的）、哪几步大运最顺、哪几步要多留神、关键的年纪和年份、每个阶段可以怎么做。六百到一千字。`),
     `${aspects.length + 3}. 「眼下这步大运」：${cur ? `${cur.ganZhi}运（${cur.startAge}–${cur.endAge} 岁）` : '现在所处的这步运'}和命局怎么相互作用，这十年在这一题上的起伏、前五年和后五年的区别、要抓住什么、避开什么。八百到一千二百字。`,
     ...dy.liuNian.map((l, i) => `${aspects.length + 4 + i}. 「${l.year} ${l.ganZhi}年」：这一年流年和大运、命局怎么碰，在这一题上的势头、上半年和下半年的区别、具体怎么做。三百到五百字。`),
@@ -198,12 +238,13 @@ export function buildAskPrompt(input: AskInput, today = new Date()): { system: s
     `这一题要逐项细看的方面（每项一个小节、一个星级，按这个顺序）：`,
     ...t.aspects.map((a, i) => `${i + 1}. ${a}`),
     '',
-    ...(life ? lifeInstructions(t.aspects, dayun) : [`走势按「${p.unit}」写，一共 ${p.count} 个，从今天所在的${p.unit}开始往后排。${dayun ? '流年流月要放在现在这步大运底下看，在相关小节里点出大运的作用。' : ''}`]),
+    ...(life ? lifeInstructions(t.aspects, dayun, input.topic) : [`走势按「${p.unit}」写，一共 ${p.count} 个，从今天所在的${p.unit}开始往后排。${dayun ? '流年流月要放在现在这步大运底下看，在相关小节里点出大运的作用。' : ''}`]),
     '',
     '排盘（程序已算好）：',
     chartToText(chart),
     ...(dayun && input.birth.year ? ['', daYunToText(dayun, input.birth.year)] : []),
     ...(chart.bazi ? ['', baziDetailText(chart.bazi, { birthYear: input.birth.year, dayun, period: input.period, today })] : []),
+    ...(chart.bazi ? ['', topicFocusText(chart.bazi, input.topic, { birthYear: input.birth.year, dayun, period: input.period, today, gender: input.gender })] : []),
   ];
   return { system: ASK_SYSTEM, user: lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'), chart, dayun };
 }

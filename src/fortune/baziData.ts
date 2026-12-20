@@ -227,3 +227,166 @@ export function fixDeep<T>(v: T): T {
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fixDeep(x)])) as T;
   return v;
 }
+
+/* ------------------------------ 专项看点：每个题目看盘里哪几样 ------------------------------ */
+export type FocusTopic = 'wealth' | 'love' | 'career' | 'health' | 'people' | 'study' | 'family' | 'overall';
+
+const KU: Record<WuXing, string[]> = { 金: ['丑'], 木: ['未'], 水: ['辰'], 火: ['戌'], 土: ['辰', '戌'] };
+/** 咸池桃花：按年支或日支的三合局 */
+const TAOHUA: Record<string, string> = { 申: '酉', 子: '酉', 辰: '酉', 寅: '卯', 午: '卯', 戌: '卯', 巳: '午', 酉: '午', 丑: '午', 亥: '子', 卯: '子', 未: '子' };
+
+/** 十神分组 */
+const GROUP: Record<string, string[]> = {
+  财: ['正财', '偏财'],
+  官杀: ['正官', '七杀'],
+  印: ['正印', '偏印'],
+  食伤: ['食神', '伤官'],
+  比劫: ['比肩', '劫财'],
+};
+
+function positions(b: BaziInfo, gods: string[]): string[] {
+  const dg = b.day.gan;
+  const out: string[] = [];
+  const ps: [string, Pillar | null][] = [['年', b.year], ['月', b.month], ['日', b.day], ['时', b.hour]];
+  for (const [lab, p] of ps) {
+    if (!p) continue;
+    if (lab !== '日' && gods.includes(tenGod(dg, p.gan))) out.push(`${lab}干${p.gan}${tenGod(dg, p.gan)}（透出）`);
+    ZHI_HIDE[p.zhi].forEach((g, k) => {
+      if (gods.includes(tenGod(dg, g))) out.push(`${lab}支${p.zhi}藏${g}${tenGod(dg, g)}${k === 0 ? '（本气）' : '（中余气）'}`);
+    });
+  }
+  return out;
+}
+
+/** 某个干支对这一题的引动标签 */
+function triggers(gz: string, b: BaziInfo, topic: FocusTopic, gender: 'male' | 'female' | undefined): string[] {
+  const dg = b.day.gan;
+  const dm = wxOfGan(dg);
+  const g = tenGod(dg, gz[0]);
+  const z = tenGod(dg, ZHI_HIDE[gz[1]][0]);
+  const caiWx = CTRL[dm];
+  const tags: string[] = [];
+  const has = (grp: string) => GROUP[grp].includes(g) || GROUP[grp].includes(z);
+  const natalZhi = [b.year.zhi, b.month.zhi, b.day.zhi, b.hour?.zhi].filter(Boolean) as string[];
+  if (topic === 'wealth' || topic === 'overall') {
+    if (GROUP['财'].includes(g)) tags.push(`财星透干（${g}）`);
+    if (GROUP['财'].includes(z)) tags.push(`财星坐支（${z}）`);
+    if (has('食伤')) tags.push('食伤生财');
+    if (has('比劫')) tags.push('比劫当头，防分财夺财');
+    for (const k of KU[caiWx]) {
+      if (gz[1] === k) tags.push(`财库${k}到`);
+      for (const nz of natalZhi) if (nz === k && zhiRelations(gz[1], k).includes('相冲')) tags.push(`冲开原局财库${k}`);
+    }
+  }
+  if (topic === 'love' || topic === 'overall') {
+    const spouse = gender === 'male' ? '财' : '官杀';
+    if (gender && has(spouse)) tags.push(`配偶星${GROUP[spouse].includes(g) ? '透干' : '坐支'}（${GROUP[spouse].includes(g) ? g : z}）`);
+    const dayZhi = b.day.zhi;
+    const rel = zhiRelations(gz[1], dayZhi);
+    if (rel.length) tags.push(`夫妻宫${dayZhi}被${rel.join('、')}`);
+    const th = new Set([TAOHUA[b.year.zhi], TAOHUA[b.day.zhi]]);
+    if (th.has(gz[1])) tags.push(`桃花${gz[1]}到`);
+  }
+  if (topic === 'career' || topic === 'overall') {
+    if (has('官杀')) tags.push(`官杀动（${GROUP['官杀'].includes(g) ? g : z}），职位、管束、压力`);
+    if (has('印')) tags.push('印星动，名分、资历、贵人');
+    if (has('食伤')) tags.push('食伤动，才艺、产出、跳槽念头');
+    if (zhiRelations(gz[1], b.month.zhi).includes('相冲')) tags.push(`冲月柱${b.month.zhi}，环境变动`);
+  }
+  if (topic === 'health') {
+    if (g === '七杀' || z === '七杀') tags.push('七杀攻身，劳累耗神');
+    if (zhiRelations(gz[1], b.day.zhi).includes('相冲')) tags.push(`冲日支${b.day.zhi}，作息和身体容易乱`);
+    if (has('印')) tags.push('印星护身');
+  }
+  if (topic === 'people') {
+    if (has('比劫')) tags.push('比劫动，朋友同辈多，也多分利');
+    if (has('印')) tags.push('印星动，贵人、长辈帮扶');
+    if (has('官杀')) tags.push('官杀动，上司、规矩、口舌压力');
+  }
+  if (topic === 'study') {
+    if (has('印')) tags.push('印星动，读书、考试、证书顺');
+    if (has('食伤')) tags.push('食伤动，悟性、表达好，也易分心');
+  }
+  if (topic === 'family') {
+    if (has('印')) tags.push('印星动，母亲、长辈事');
+    if (GROUP['财'].includes(g) || GROUP['财'].includes(z)) tags.push('财星动，父亲事、家用开支');
+    const rel = zhiRelations(gz[1], b.day.zhi);
+    if (rel.length) tags.push(`夫妻宫${b.day.zhi}被${rel.join('、')}`);
+    if (b.hour && zhiRelations(gz[1], b.hour.zhi).length) tags.push(`子女宫${b.hour.zhi}被${zhiRelations(gz[1], b.hour.zhi).join('、')}`);
+    if (zhiRelations(gz[1], b.year.zhi).includes('相冲')) tags.push(`冲年支${b.year.zhi}，祖上、搬动`);
+  }
+  return tags;
+}
+
+/** 这一题的专项看点：盘里的关键位置 + 每步大运、每一年对这一题的引动 */
+export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions & { gender?: 'male' | 'female' }): string {
+  const dg = b.day.gan;
+  const dm = wxOfGan(dg);
+  const st = strengthOf(b);
+  const caiWx = CTRL[dm];
+  const shiWx = GEN[dm];
+  const guanWx = (Object.keys(CTRL) as WuXing[]).find((k) => CTRL[k] === dm)!;
+  const yinWx = (Object.keys(GEN) as WuXing[]).find((k) => GEN[k] === dm)!;
+  const lines: string[] = ['这一题的专项看点（程序已算好，这一题主要就看这些）：'];
+  const show = (name: string, grp: string) => {
+    const pos = positions(b, GROUP[grp]);
+    lines.push(`${name}：${pos.join('；') || '原局没有'}`);
+  };
+  if (topic === 'wealth' || topic === 'overall') {
+    show('财星（日主所克，钱）', '财');
+    show('食伤（生财之源，靠本事和产出挣钱）', '食伤');
+    show('比劫（分财夺财，朋友同辈、合伙）', '比劫');
+    const ku = KU[caiWx];
+    const natal = [b.year.zhi, b.month.zhi, b.day.zhi, b.hour?.zhi];
+    lines.push(`财库（${caiWx}的库在${ku.join('、')}）：${natal.some((z) => z && ku.includes(z)) ? `原局有${natal.filter((z) => z && ku.includes(z)).join('、')}` : '原局没有'}`);
+    lines.push(`身财对比：生扶日主约 ${st.supportPct}%，财星${caiWx}约 ${st.percent[caiWx]}%，食伤${shiWx}约 ${st.percent[shiWx]}%`);
+  }
+  if (topic === 'love' || topic === 'overall') {
+    if (o.gender) show(o.gender === 'male' ? '配偶星（男命看财星，妻）' : '配偶星（女命看官杀，夫）', o.gender === 'male' ? '财' : '官杀');
+    else lines.push('配偶星：没填性别，按男命看财、女命看官杀，这里没法定');
+    lines.push(`夫妻宫：日支${b.day.zhi}，藏${ZHI_HIDE[b.day.zhi].map((g) => `${g}${tenGod(dg, g)}`).join('、')}`);
+    lines.push(`咸池桃花：按年支${b.year.zhi}在${TAOHUA[b.year.zhi]}，按日支${b.day.zhi}在${TAOHUA[b.day.zhi]}`);
+  }
+  if (topic === 'career' || topic === 'overall') {
+    show(`官杀（${guanWx}，职位、上司、规矩）`, '官杀');
+    show(`印星（${yinWx}，名分、资历、学历、靠山）`, '印');
+    if (topic === 'career') show(`食伤（${shiWx}，手艺、产出、表达）`, '食伤');
+    lines.push(`月柱（事业环境）：${b.month.gan}${b.month.zhi}`);
+  }
+  if (topic === 'health') {
+    const sorted = (Object.keys(st.percent) as WuXing[]).sort((a, c) => st.percent[c] - st.percent[a]);
+    lines.push(`五行偏枯：最旺${sorted[0]}${st.percent[sorted[0]]}%，最弱${sorted[4]}${st.percent[sorted[4]]}%；日主${dg}${dm}，生扶约 ${st.supportPct}%`);
+    show('七杀（攻身）', '官杀');
+    show('印星（护身）', '印');
+  }
+  if (topic === 'people') {
+    show('比劫（朋友、同辈、竞争者）', '比劫');
+    show('印星（贵人、长辈）', '印');
+    show('官杀（上司、规矩）', '官杀');
+  }
+  if (topic === 'study') {
+    show('印星（读书、考试、证书）', '印');
+    show('食伤（悟性、表达）', '食伤');
+  }
+  if (topic === 'family') {
+    show('印星（母亲、长辈）', '印');
+    show('财星（父亲、家用）', '财');
+    lines.push(`夫妻宫：日支${b.day.zhi}；子女宫：${b.hour ? `时支${b.hour.zhi}` : '时柱未知'}；祖上：年柱${b.year.gan}${b.year.zhi}`);
+  }
+  if (o.dayun) {
+    lines.push('每步大运对这一题的引动：');
+    for (const s of o.dayun.steps) lines.push(`- ${s.ganZhi}运（${s.startYear}–${s.endYear}）：${triggers(s.ganZhi, b, topic, o.gender).join('；') || '这一题上平'}`);
+  }
+  if (o.birthYear) {
+    const thisYear = o.today.getFullYear();
+    const from = o.period === 'life' ? o.birthYear + 1 : thisYear - 1;
+    const to = o.period === 'life' ? Math.min(o.birthYear + 90, o.dayun?.steps.at(-1)?.endYear ?? o.birthYear + 90) : thisYear + 3;
+    const hits: string[] = [];
+    for (let y = from; y <= to; y++) {
+      const t = triggers(yearGanZhi(y), b, topic, o.gender);
+      if (t.length) hits.push(`${y} ${yearGanZhi(y)}：${t.join('；')}`);
+    }
+    if (hits.length) lines.push(`这一题被引动的年份（${from}–${to}）：`, ...hits);
+  }
+  return lines.join('\n');
+}

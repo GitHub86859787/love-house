@@ -66,8 +66,8 @@ describe('一生详批的提示词', () => {
   it('看一生：带大运、命局两节、每个方面、眼下这步大运、近三年流年，走势按大运逐步写', () => {
     const { user, dayun } = buildAskPrompt({ name: '小美', birth, topic: 'love', period: 'life', gender: 'female' }, today);
     expect(dayun).not.toBeNull();
-    expect(user).toContain('「命局：日主与五行」');
-    expect(user).toContain('「性情底色与一生的主线」');
+    expect(user).toContain('「情在命里：配偶星、夫妻宫与桃花」');
+    expect(user).toContain('「你的情路：一生感情的起落」');
     for (const a of topicDef('love').aspects) expect(user).toContain(`「${a.replace(/（.*?）/g, '')}」`);
     expect(user).toContain('「眼下这步大运」');
     expect(user).toContain('「2026 丙午年」');

@@ -87,3 +87,32 @@ describe('写完校对', () => {
     expect(fixYearGanZhi('2026 丙午年火旺')).toBe('2026 丙午年火旺');
   });
 });
+
+describe('专项看点', () => {
+  it('财运：财星、食伤、比劫、财库位置，和引动年份', async () => {
+    const { topicFocusText } = await import('./baziData');
+    const dy = daYunOf(birth, 'female', today);
+    const t = topicFocusText(bazi, 'wealth', { birthYear: 1997, dayun: dy, period: 'life', today, gender: 'female' });
+    expect(t).toMatch(/财星（日主所克，钱）：[^\n]*月干庚偏财（透出）/);
+    expect(t).toContain('日支申藏庚偏财（本气）');
+    expect(t).toContain('财库（金的库在丑）：原局有丑');
+    expect(t).toMatch(/2027 丁未：[^\n]*比劫当头/);
+    expect(t).toMatch(/2030 庚戌：[^\n]*财星透干/);
+    expect(t).not.toContain('桃花');
+  });
+  it('感情：女命配偶星看官杀，夫妻宫、桃花', async () => {
+    const { topicFocusText } = await import('./baziData');
+    const t = topicFocusText(bazi, 'love', { birthYear: 1997, dayun: null, period: 'year', today, gender: 'female' });
+    expect(t).toContain('配偶星（女命看官杀，夫）');
+    expect(t).toContain('夫妻宫：日支申');
+    expect(t).toContain('咸池桃花');
+    expect(t).not.toContain('财库');
+  });
+  it('看一生·财运：开头两节是讲财的，不是泛泛的命局和性格；并要求只谈这一题', () => {
+    const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
+    expect(user).toContain('「财在命里：财星、财库与身能不能担财」');
+    expect(user).not.toContain('「性情底色与一生的主线」');
+    expect(user).toContain('这一题的专项看点');
+    expect(system).toMatch(/只谈这一题/);
+  });
+});
