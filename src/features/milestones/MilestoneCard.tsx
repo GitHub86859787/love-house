@@ -1,4 +1,4 @@
-import { MILESTONE_PERKS, type MilestoneConfig } from '@/config/milestones';
+import { fullHeartTitle, type MilestoneConfig } from '@/config/milestones';
 import type { Person } from '@/db/types';
 import { Modal } from '@/ui/Modal';
 import { Button } from '@/ui/Button';
@@ -44,21 +44,12 @@ export function MilestoneCard({ person, milestone, onClose, replay }: Props) {
           ))}
         </div>
         <div className={styles.title}>{milestone.title}</div>
-        <p className={styles.desc}>{milestone.description}</p>
-        {(MILESTONE_PERKS[milestone.hearts] ?? []).length > 0 && (
-          <div className={styles.unlocks}>
-            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--gold-dark)' }}>这一级打开了</div>
-            {MILESTONE_PERKS[milestone.hearts].map((t) => (
-              <div key={t} className={`${styles.unlock} px-corner-sm`}>
-                <Sprite grid={icon('crystal', '#b8891c')} scale={1} />
-                {t}
-              </div>
-            ))}
-          </div>
-        )}
+        <p className={styles.desc}>
+          {person.nickname || person.name}：{milestone.description}
+        </p>
         {milestone.unlocks.length > 0 && (
           <div className={styles.unlocks}>
-            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--gold-dark)' }}>{replay ? '这一级的任务' : '接下来可以做'}</div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--gold-dark)' }}>{replay ? '这一级的任务' : '解锁新任务'}</div>
             {milestone.unlocks.map((u) => (
               <div key={u.title} className={`${styles.unlock} px-corner-sm`}>
                 <Sprite grid={icon('star', '#b8891c')} scale={1} />
@@ -68,7 +59,7 @@ export function MilestoneCard({ person, milestone, onClose, replay }: Props) {
           </div>
         )}
         <Button variant="primary" block onClick={onClose}>
-          {replay ? '关闭' : golden ? '好' : '继续'}
+          {replay ? '关闭' : golden ? `成为${fullHeartTitle(person.relation).replace('殿堂', '')}` : '继续'}
         </Button>
       </div>
     </Modal>

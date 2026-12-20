@@ -233,7 +233,7 @@ export function PersonDetailPage() {
         {tab === 'milestones' && !person.isMe && (
           <div>
             {MILESTONES.map((base) => {
-              const m = milestoneFor(base, person.relation, person.nickname || person.name);
+              const m = milestoneFor(base, person.relation);
               const reached = hearts >= m.hearts;
               return (
                 <div

@@ -15,15 +15,14 @@ describe('里程碑按关系换说法', () => {
     const fam = MILESTONES.map((m) => milestoneFor(m, 'family').title);
     expect(fam).not.toContain('初识');
     expect(fam).not.toContain('挚友');
-    expect(milestoneFor(MILESTONES[4], 'romance').title).toBe('认定彼此');
-    expect(milestoneFor(MILESTONES[0], 'colleague').title).toBe('说得上话的同事');
-    expect(milestoneFor(MILESTONES[0], 'friend').title).toBe('说得上话');
-    expect(milestoneFor(MILESTONES[0], 'family', '外婆').description).toContain('外婆');
+    expect(milestoneFor(MILESTONES[4], 'romance').title).toBe('心上人');
+    expect(milestoneFor(MILESTONES[0], 'colleague').title).toBe('共事');
+    expect(milestoneFor(MILESTONES[0], 'friend').title).toBe('初识');
   });
 
   it('解锁的任务不变；满心称号按关系走', () => {
     for (const m of MILESTONES) expect(milestoneFor(m, 'family').unlocks).toEqual(m.unlocks);
-    expect(fullHeartTitle('family')).toBe('最亲的人');
-    expect(fullHeartTitle('friend')).toBe('挚友');
+    expect(fullHeartTitle('family')).toBe('至亲');
+    expect(fullHeartTitle('friend')).toBe('挚友殿堂');
   });
 });
