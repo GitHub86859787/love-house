@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { daYunOf, daYunToText, ganZhiWuXing } from './dayun';
+import { baziOf } from './chart';
 import { askBlocker, buildAskPrompt, buildBodyParts, buildHeadPart, sectionPlan, topicDef } from './askCore';
 import { daYunOf as dy } from './dayun';
 
@@ -26,9 +27,30 @@ describe('大运', () => {
     expect(m.steps[0].ganZhi).not.toBe(daYunOf(birth, 'female', today)!.steps[0].ganZhi);
   });
 
-  it('没有年份、没有性别、手填八字都排不了', () => {
+  it('没有年份、没有性别排不了', () => {
     expect(daYunOf({ month: 3, day: 12 }, 'male', today)).toBeNull();
     expect(daYunOf(birth, undefined, today)).toBeNull();
+    expect(daYunOf({ month: 3, day: 12, manualPillars: { year: '戊寅', month: '乙卯', day: '甲子' } }, 'male', today)).toBeNull();
+  });
+
+  it('手填四柱也能排：手填和自动排一样时，结果和自动排对得上', () => {
+    const auto = daYunOf(birth, 'female', today)!;
+    const ec = baziOf({ ...birth }, true);
+    const manual = daYunOf({ ...birth, manualPillars: { year: ec.year.gan + ec.year.zhi, month: ec.month.gan + ec.month.zhi, day: ec.day.gan + ec.day.zhi, hour: ec.hour ? ec.hour.gan + ec.hour.zhi : undefined } }, 'female', today)!;
+    expect(manual.manual).toBe(true);
+    expect(manual.forward).toBe(auto.forward);
+    expect(manual.steps.map((x) => x.ganZhi)).toEqual(auto.steps.map((x) => x.ganZhi));
+    expect(Math.abs(manual.steps[0].startYear - auto.steps[0].startYear)).toBeLessThanOrEqual(1);
+    expect(manual.liuNian.map((l) => l.ganZhi)).toEqual(auto.liuNian.map((l) => l.ganZhi));
+  });
+
+  it('手填的月柱不一样时，大运跟着手填的月柱走', () => {
+    const m = daYunOf({ ...birth, manualPillars: { year: '戊寅', month: '丙辰', day: '甲子' } }, 'male', today)!;
+    expect(m.forward).toBe(true);
+    expect(m.steps[0].ganZhi).toBe('丁巳');
+    expect(m.steps[1].ganZhi).toBe('戊午');
+    const f = daYunOf({ ...birth, manualPillars: { year: '戊寅', month: '丙辰', day: '甲子' } }, 'female', today)!;
+    expect(f.steps[0].ganZhi).toBe('乙卯');
   });
 
   it('文字里有每一步的年龄和年份，干支五行对得上', () => {
@@ -65,6 +87,7 @@ describe('一生详批的提示词', () => {
     expect(askBlocker({ month: 3, day: 12 }, 'life', 'male')).toMatch(/出生年份/);
     expect(askBlocker(birth, 'life', undefined)).toMatch(/性别/);
     expect(askBlocker(birth, 'life', 'female')).toBeNull();
+    expect(askBlocker({ ...birth, manualPillars: { year: '戊寅', month: '乙卯', day: '甲子' } }, 'life', 'female')).toBeNull();
     expect(askBlocker({ month: 3, day: 12 }, 'month', undefined)).toBeNull();
   });
 });

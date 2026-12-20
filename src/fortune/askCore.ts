@@ -292,7 +292,6 @@ export function askBlocker(birth: Birth | undefined, period: AskPeriod, gender: 
   if (!canAsk(birth)) return '先填生日，哪怕只有月日';
   if (period === 'life') {
     if (!birth?.year) return '看一生要排大运，得有出生年份';
-    if (birth.manualPillars) return '手填的八字排不了大运，换成填出生日期';
     if (!gender) return '看一生要排大运，得选一下性别';
   }
   return null;
