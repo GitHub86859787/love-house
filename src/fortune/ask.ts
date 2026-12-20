@@ -1,6 +1,7 @@
 /** 「帮 TA 看看」的 AI 调用：结果只返回给页面，不写进数据库。 */
 import { z } from 'zod';
 import { createClient, loadZodFormat, maxOutputOf, type AiModelId } from '@/ai/client';
+import { fixDeep } from './baziData';
 import { buildAskPrompt, type AskInput, type AskResult } from './askCore';
 
 export const AskSchema = z.object({
@@ -43,7 +44,8 @@ export async function askFortune(input: AskInput, model: AiModelId, signal?: Abo
   if (msg.stop_reason === 'refusal') throw new Error('refusal');
   if (msg.stop_reason === 'max_tokens') throw new Error('婆婆写得太长被截断了，换个题目分开看');
   const full = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-  const r = AskSchema.parse(JSON.parse(full));
+  // 写完校对：年份和干支对不上的地方按流年表改对
+  const r = fixDeep(AskSchema.parse(JSON.parse(full)));
   const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n || 3)));
   return { ...r, overallStars: clamp(r.overallStars), ratings: r.ratings.map((x) => ({ ...x, stars: clamp(x.stars) })), timeline: r.timeline.map((x) => ({ ...x, stars: clamp(x.stars) })) };
 }

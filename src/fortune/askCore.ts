@@ -6,6 +6,7 @@
 import type { Birth } from '@/db/types';
 import { buildChart, chartToText, type Chart } from './chart';
 import { daYunOf, daYunToText, type DaYunInfo, type Gender } from './dayun';
+import { baziDetailText } from './baziData';
 
 export type AskTopic = 'wealth' | 'love' | 'career' | 'health' | 'people' | 'study' | 'family' | 'overall';
 export type AskPeriod = 'life' | 'year' | 'month' | 'week';
@@ -136,6 +137,15 @@ export const ASK_SYSTEM = `你是「人情村」里的占卜师星婆婆：年�
 6. 不给负面人格标签（不用「自私」「懒惰」这类词），难处说成「这段时间要留意……」。
 7. 资料不完整时坦白：没有时辰就说「时柱缺着，这一处只能看个大概」，但该写的方面照样写满。
 
+照着命盘算，前后说一致：
+1. 用户消息里的「命盘细节」是程序算好的：藏干、十神、五行力量、旺衰依据、冲合刑害、流年表、流月、流日。提到哪一年就用流年表里那一年的干支；冲合刑害只说表里标出来的，表里没有的关系不要说；不要自己推算干支。
+2. 身强还是身弱、喜用和忌讳的五行，看五行力量和旺衰依据定下来，全篇照这个说，不要前面说身不弱、后面又说要靠运来帮身。同一步大运、同一年在不同小节里的好坏要一致；同一个方位、同一样五行，不能这里说要补、那里又说要避。
+
+说具体的，不说谁都成立的话：
+1. 每一个判断都写出在盘里的出处：哪一柱、哪个十神、哪步大运、哪一年和原局怎么冲合。
+2. 不说放在谁身上都成立的话，比如「你心软」「人前开朗、夜里想得多」「怕尴尬」这类，要说就落到盘里的出处，并说出这一点在你身上具体会怎么表现。
+3. 已经走过的大运和年份，点出具体哪一年可能发生过什么样的事、到什么程度，让本人能对照着验证。
+
 输出要求：
 - sign：签名，二到四个字，像「宜守」「顺水推舟」「花开」，不用「下签」「凶」这类字。
 - verse：签诗四句，每句五到七个字，押韵更好。verseExplain：白话解，八十到一百五十字。
@@ -193,6 +203,7 @@ export function buildAskPrompt(input: AskInput, today = new Date()): { system: s
     '排盘（程序已算好）：',
     chartToText(chart),
     ...(dayun && input.birth.year ? ['', daYunToText(dayun, input.birth.year)] : []),
+    ...(chart.bazi ? ['', baziDetailText(chart.bazi, { birthYear: input.birth.year, dayun, period: input.period, today })] : []),
   ];
   return { system: ASK_SYSTEM, user: lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'), chart, dayun };
 }
