@@ -73,3 +73,19 @@ describe('签卡换行', () => {
     expect(wrapText('甲\n乙', 100, measure)).toEqual(['甲', '乙']);
   });
 });
+
+describe('复制全文', () => {
+  it('签名、签诗、星级、每一节、大运、宜忌、开运都在，顺序和签卡一致', async () => {
+    const { askToText } = await import('./askCore');
+    const r = {
+      sign: '花开', verse: ['一', '二', '三', '四'], verseExplain: '白话', summary: '一句话', overallStars: 4,
+      ratings: [{ aspect: '桃花（旺不旺、从哪来）', stars: 3, note: '还行' }],
+      sections: [{ title: '桃花', body: '正文A' }, { title: '正缘', body: '正文B' }],
+      timeline: [{ label: '甲寅运 3–12 岁', stars: 2, text: '那十年' }],
+      dos: ['多出门'], donts: ['别熬夜'], lucky: { colors: ['红'], numbers: ['8'], direction: '东南', item: '手链' }, basis: ['日主乙木'],
+    };
+    const t = askToText(r, { name: '小美', topic: 'love', period: 'life', date: new Date(2026, 11, 20) });
+    for (const k of ['【花开】', '桃花 ★★★☆☆：还行', '■ 桃花', '正文B', '— 大运 —', '甲寅运 3–12 岁 ★★☆☆☆', '· 多出门', '幸运色：红', '依据：日主乙木', '2026.12.20']) expect(t).toContain(k);
+    expect(t.indexOf('正文A')).toBeLessThan(t.indexOf('正文B'));
+  });
+});

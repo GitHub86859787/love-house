@@ -18,7 +18,7 @@ import { play } from '@/audio/sound';
 import { FORTUNE_TELLER } from '@/config/fortune-prompt';
 import { DialogueBox } from '@/features/fortune/DialogueBox';
 import { SHICHEN_OPTIONS } from '@/fortune/chart';
-import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, askBlocker, buildAskPrompt, canAsk, periodLabel, topicDef, topicLabel, type AskPeriod, type AskTopic } from '@/fortune/askCore';
+import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, askBlocker, askToText, buildAskPrompt, canAsk, periodLabel, topicDef, topicLabel, type AskPeriod, type AskTopic } from '@/fortune/askCore';
 import { cancelAskJob, onAskJobDone, startAskJob, useAskJobs } from '@/fortune/askJobs';
 import type { Gender } from '@/fortune/dayun';
 import { updatePerson } from '@/db/persons';
@@ -134,6 +134,32 @@ export function AskPage() {
       if (e instanceof Error && e.name === 'AbortError') toast('取消了');
       else toast(e instanceof Error ? e.message : '存图失败', 'error');
     }
+  };
+
+  const copy = async () => {
+    if (!opened) return;
+    const text = askToText(opened.result, { name: opened.name, topic: opened.topic, period: opened.period, question: opened.question, date: new Date(opened.createdAt) });
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // 老浏览器 / 没权限：退回到选中文本再复制
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (!ok) {
+        toast('复制失败，换个浏览器试试', 'error');
+        return;
+      }
+    }
+    play('done');
+    toast('全文已复制，可以直接粘贴发给 TA');
   };
 
   const remove = async (r: AskReading) => {
@@ -307,6 +333,9 @@ export function AskPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
               <Button variant="primary" block disabled={!cardUrl} onClick={save}>
                 存成一张图
+              </Button>
+              <Button block onClick={copy}>
+                复制全文
               </Button>
               <Button variant="ghost" block onClick={() => setOpenId(null)}>
                 收起

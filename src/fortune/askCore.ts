@@ -235,3 +235,41 @@ export function wrapText(s: string, maxW: number, measure: (t: string) => number
   }
   return out;
 }
+
+/** 一支签转成纯文字（复制到微信、备忘录用），排版和签卡一致 */
+export function askToText(r: AskResult, meta: { name: string; topic: AskTopic; period: AskPeriod; question?: string; date: Date }): string {
+  const star = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
+  const short = (a: string) => a.replace(/（.*?）/g, '');
+  const d = meta.date;
+  const out: string[] = [
+    `星婆婆替你求的签 · ${meta.name || '这位朋友'}`,
+    `问${topicLabel(meta.topic)} · 看${periodLabel(meta.period)}`,
+    ...(meta.question?.trim() ? [`「${meta.question.trim()}」`] : []),
+    '',
+    `【${r.sign}】`,
+    ...r.verse,
+    '',
+    r.verseExplain,
+    '',
+    r.summary,
+    '',
+    '— 运势一览 —',
+    `总体 ${star(r.overallStars)}`,
+    ...r.ratings.map((x) => `${short(x.aspect)} ${star(x.stars)}：${x.note}`),
+    '',
+    '— 细说 —',
+    ...r.sections.flatMap((s) => [`■ ${s.title}`, s.body, '']),
+  ];
+  if (r.timeline.length) {
+    out.push(meta.period === 'life' ? '— 大运 —' : '— 走势 —');
+    for (const t of r.timeline) out.push(`${t.label} ${star(t.stars)}`, t.text, '');
+  }
+  if (r.dos.length) out.push('宜', ...r.dos.map((x) => `· ${x}`), '');
+  if (r.donts.length) out.push('这段时间少做', ...r.donts.map((x) => `· ${x}`), '');
+  const lk = r.lucky;
+  const lucky = [lk.colors.length ? `幸运色：${lk.colors.join('、')}` : '', lk.numbers.length ? `幸运数字：${lk.numbers.join('、')}` : '', lk.direction ? `旺的方位：${lk.direction}` : '', lk.item ? `随身小物：${lk.item}` : ''].filter(Boolean);
+  if (lucky.length) out.push('开运', ...lucky, '');
+  if (r.basis.length) out.push(`依据：${r.basis.join('；')}`, '');
+  out.push(`人情村 · 星婆婆 · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`);
+  return out.join('\n');
+}
