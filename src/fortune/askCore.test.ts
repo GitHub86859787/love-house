@@ -1,14 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { ASK_SYSTEM, ASK_TOPICS, QUESTION_MAX, buildAskPrompt, canAsk, wrapText } from './askCore';
+import { ASK_SYSTEM, ASK_TOPICS, QUESTION_MAX, buildAskPrompt, canAsk, topicDef, wrapText } from './askCore';
 
 describe('帮 TA 看看 · 提示词', () => {
-  it('财运和感情运放开，但只谈倾向：不报金额、不荐买卖、不断言婚恋结果；健康寿命灾祸仍不碰', () => {
-    expect(ASK_TOPICS.map((t) => t.key)).toEqual(expect.arrayContaining(['wealth', 'love']));
+  it('财运、感情、健康放开，但只谈倾向：不报金额、不荐买卖、不断言婚恋结果、不预测疾病；寿命灾祸不碰', () => {
+    expect(ASK_TOPICS.map((t) => t.key)).toEqual(expect.arrayContaining(['wealth', 'love', 'health', 'career', 'overall']));
     expect(ASK_SYSTEM).toMatch(/不报具体金额/);
     expect(ASK_SYSTEM).toMatch(/不推荐买卖任何具体的股票/);
     expect(ASK_SYSTEM).toMatch(/不断言会不会结婚、离婚、分手、复合/);
-    expect(ASK_SYSTEM).toMatch(/不涉及健康、寿命、疾病、灾祸/);
+    expect(ASK_SYSTEM).toMatch(/不预测任何疾病、手术、意外、寿命/);
+    expect(ASK_SYSTEM).toMatch(/去看医生/);
+    expect(ASK_SYSTEM).toMatch(/不涉及寿命、灾祸、意外、官司/);
     expect(ASK_SYSTEM).toMatch(/不给负面人格标签/);
+  });
+
+  it('感情运逐项看桃花、正缘、异性缘、同性缘', () => {
+    const a = topicDef('love').aspects.join('|');
+    for (const k of ['桃花', '正缘', '异性缘', '同性缘']) expect(a).toContain(k);
+  });
+
+  it('用户消息列出每个方面，走势单位跟时段走；感情状态带上', () => {
+    const { user } = buildAskPrompt({ name: '阿岚', birth: { month: 5, day: 1 }, topic: 'love', period: 'year', status: 'single' }, new Date(2026, 11, 20));
+    for (const a of topicDef('love').aspects) expect(user).toContain(a);
+    expect(user).toContain('走势按「月」写，一共 12 个');
+    expect(user).toContain('目前单身');
+    const w = buildAskPrompt({ name: 'x', birth: { month: 5, day: 1 }, topic: 'health', period: 'week' }).user;
+    expect(w).toContain('走势按「天」写，一共 7 个');
   });
 
   it('写给朋友本人看：用「你」称呼，不出现写给求签人的话', () => {

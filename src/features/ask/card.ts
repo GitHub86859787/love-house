@@ -58,6 +58,21 @@ function pxBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
 }
 
+/** 像素星：实心金 / 空心描边，7×7 */
+const STAR = ['...#...', '..###..', '#######', '.#####.', '.##.##.', '##...##', '.......'];
+function drawStars(ctx: CanvasRenderingContext2D, n: number, x: number, y: number, scale = 1) {
+  for (let k = 0; k < 5; k++) {
+    const on = k < n;
+    for (let j = 0; j < 7; j++)
+      for (let i = 0; i < 7; i++) {
+        if (STAR[j][i] !== '#') continue;
+        ctx.fillStyle = on ? C.gold : C.paperDeep;
+        ctx.fillRect(x + (k * 9 + i) * scale, y + j * scale, scale, scale);
+      }
+  }
+}
+const STARS_W = 5 * 9 - 2;
+
 /**
  * 先排版（算出每一块的高度），再按总高度建画布一次画完。
  * 返回画好的高度（CSS 像素）。
@@ -137,6 +152,8 @@ export function drawAskCard(canvas: HTMLCanvasElement, d: AskCardData, dpr = 2):
   gap(14);
   // 签诗
   for (const line of r.verse.slice(0, 4)) textLines(line, 16, C.ink, 24, INNER, PAD, 'center');
+  gap(8);
+  if (r.verseExplain) textLines(r.verseExplain, 12, C.inkSoft, 19);
   gap(12);
   // 一句话
   const summaryLines = wrapText(r.summary, INNER - 24, measure(14));
@@ -149,7 +166,47 @@ export function drawAskCard(canvas: HTMLCanvasElement, d: AskCardData, dpr = 2):
     ctx.textBaseline = 'top';
     summaryLines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + 10 + i * 22));
   });
-  gap(18);
+  gap(14);
+  // 总体 + 各方面星级
+  const heading = (title: string, color = C.woodDark) =>
+    push(26, (ctx, y) => {
+      ctx.fillStyle = C.woodDark;
+      ctx.fillRect(PAD, y + 20, INNER, 2);
+      ctx.font = FONT(15);
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(title, PAD, y);
+    });
+  heading('运势一览');
+  gap(6);
+  push(22, (ctx, y) => {
+    ctx.font = FONT(13);
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('总体', PAD, y + 2);
+    drawStars(ctx, r.overallStars, ASK_CARD_W - PAD - STARS_W * 2, y + 2, 2);
+  });
+  for (const rt of r.ratings) {
+    const name = rt.aspect.replace(/（.*?）/g, '');
+    const noteLines = wrapText(rt.note, INNER - 12, measure(11));
+    const rowH = 20 + noteLines.length * 16 + 6;
+    push(rowH, (ctx, y) => {
+      ctx.font = FONT(13);
+      ctx.fillStyle = C.ink;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(name, PAD, y + 2);
+      drawStars(ctx, rt.stars, ASK_CARD_W - PAD - STARS_W, y + 4);
+      ctx.font = FONT(11);
+      ctx.fillStyle = C.inkSoft;
+      noteLines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + 20 + i * 16));
+    });
+  }
+  gap(16);
+  heading('细说');
+  gap(10);
   // 小节
   for (const s of r.sections) {
     push(24, (ctx, y) => {
@@ -162,6 +219,27 @@ export function drawAskCard(canvas: HTMLCanvasElement, d: AskCardData, dpr = 2):
       ctx.fillText(s.title, PAD + 12, y);
     });
     textLines(s.body, 13, C.ink, 21);
+    gap(14);
+  }
+  // 走势
+  if (r.timeline.length) {
+    heading('走势');
+    gap(8);
+    for (const t of r.timeline) {
+      const lines = wrapText(t.text, INNER - 12, measure(12));
+      const rowH = 20 + lines.length * 18 + 6;
+      push(rowH, (ctx, y) => {
+        ctx.font = FONT(13);
+        ctx.fillStyle = C.woodDark;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(t.label, PAD, y + 2);
+        drawStars(ctx, t.stars, ASK_CARD_W - PAD - STARS_W, y + 4);
+        ctx.font = FONT(12);
+        ctx.fillStyle = C.ink;
+        lines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + 20 + i * 18));
+      });
+    }
     gap(14);
   }
   // 宜 / 少做
@@ -179,6 +257,25 @@ export function drawAskCard(canvas: HTMLCanvasElement, d: AskCardData, dpr = 2):
   };
   list('宜', r.dos, C.goldDark);
   list('这段时间少做', r.donts, C.red);
+  // 开运
+  const lk = r.lucky;
+  if (lk && (lk.colors.length || lk.numbers.length || lk.direction || lk.item)) {
+    const items = [lk.colors.length ? `幸运色：${lk.colors.join('、')}` : '', lk.numbers.length ? `幸运数字：${lk.numbers.join('、')}` : '', lk.direction ? `旺的方位：${lk.direction}` : '', lk.item ? `随身小物：${lk.item}` : ''].filter(Boolean);
+    const lines = items.flatMap((it) => wrapText(it, INNER - 24, measure(12)));
+    const boxH = 30 + lines.length * 19 + 10;
+    push(boxH, (ctx, y) => {
+      pxBox(ctx, PAD, y, INNER, boxH, C.paperDark, C.goldDark);
+      ctx.font = FONT(13);
+      ctx.fillStyle = C.goldDark;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('开运', PAD + 12, y + 10);
+      ctx.font = FONT(12);
+      ctx.fillStyle = C.ink;
+      lines.forEach((l, i) => ctx.fillText(l, PAD + 12, y + 30 + i * 19));
+    });
+    gap(14);
+  }
   // 依据
   if (r.basis.length) {
     gap(4);

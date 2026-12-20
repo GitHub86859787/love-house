@@ -19,7 +19,7 @@ import { play } from '@/audio/sound';
 import { FORTUNE_TELLER } from '@/config/fortune-prompt';
 import { DialogueBox } from '@/features/fortune/DialogueBox';
 import { SHICHEN_OPTIONS } from '@/fortune/chart';
-import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, buildAskPrompt, canAsk, topicLabel, type AskPeriod, type AskResult, type AskTopic } from '@/fortune/askCore';
+import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, buildAskPrompt, canAsk, topicDef, topicLabel, type AskPeriod, type AskResult, type AskTopic } from '@/fortune/askCore';
 import { askFortune } from '@/fortune/ask';
 import { drawAskCard, ASK_CARD_W } from '@/features/ask/card';
 import { ensureFont } from '@/features/review/card';
@@ -28,7 +28,7 @@ import fstyles from './FortunePage.module.css';
 
 type Who = { kind: 'person'; id: string } | { kind: 'temp' };
 
-const WAIT_LINES = ['我摇一摇签筒……', '这支签有点意思，让我再看两眼。', '星星今晚挺亮，你等等。'];
+const WAIT_LINES = ['我摇一摇签筒……', '这支签有点意思，我一项一项给你细看。', '星星今晚挺亮，写得细，你多等会儿。'];
 
 export function AskPage() {
   const nav = useNavigate();
@@ -48,6 +48,7 @@ export function AskPage() {
   const [topic, setTopic] = useState<AskTopic>('wealth');
   const [period, setPeriod] = useState<AskPeriod>('month');
   const [question, setQuestion] = useState('');
+  const [status, setStatus] = useState<'single' | 'taken' | ''>('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ r: AskResult; name: string; person: Person | null; topic: AskTopic; period: AskPeriod; question: string; date: Date } | null>(null);
   const [cardUrl, setCardUrl] = useState<string | null>(null);
@@ -84,7 +85,7 @@ export function AskPage() {
     const ac = new AbortController();
     abortRef.current = ac;
     try {
-      const r = await askFortune({ name, birth, topic, period, question }, ai.model, ac.signal);
+      const r = await askFortune({ name, birth, topic, period, question, status: topic === 'love' || topic === 'overall' ? status : '' }, ai.fortuneModel, ac.signal);
       setResult({ r, name, person, topic, period, question: question.trim(), date: new Date() });
       play('done');
     } catch (e) {
@@ -124,7 +125,7 @@ export function AskPage() {
     }
   };
 
-  const lines = useMemo(() => busy ? WAIT_LINES : result ? [`这支签是「${result.r.sign}」。存下来发给 ${result.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情都能看，我只说个倾向和做法，大主意还得 TA 自己拿。'], [busy, result]);
+  const lines = useMemo(() => busy ? WAIT_LINES : result ? [`这支签是「${result.r.sign}」。存下来发给 ${result.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情、健康、事业都能看，一项一项给你写细。大主意还得 TA 自己拿。'], [busy, result]);
 
   return (
     <Page>
@@ -204,7 +205,21 @@ export function AskPage() {
             </Chip>
           ))}
         </Chips>
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', margin: '6px 0 10px' }}>{ASK_TOPICS.find((t) => t.key === topic)?.hint}</div>
+        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', margin: '6px 0 10px' }}>
+          会逐项细看：{topicDef(topic).aspects.map((a) => a.replace(/（.*?）/g, '')).join('、')}
+          {topic === 'health' && <div style={{ marginTop: 4 }}>只看精力、作息、情绪和保养方向，不预测疾病；身体不舒服请去看医生。</div>}
+        </div>
+        {(topic === 'love' || topic === 'overall') && (
+          <div style={{ marginBottom: 10 }}>
+            <Chips>
+              {([['', '感情状态不说'], ['single', '单身'], ['taken', '有伴']] as const).map(([k, label]) => (
+                <Chip key={k} active={status === k} onClick={() => setStatus(k)}>
+                  {label}
+                </Chip>
+              ))}
+            </Chips>
+          </div>
+        )}
         <Chips>
           {ASK_PERIODS.map((p) => (
             <Chip key={p.key} active={period === p.key} onClick={() => setPeriod(p.key)}>
@@ -214,14 +229,15 @@ export function AskPage() {
         </Chips>
         <div style={{ marginTop: 10 }}>
           <Field label="具体想问（可选）" hint={`${question.length} / ${QUESTION_MAX}`}>
-            <Textarea rows={2} maxLength={QUESTION_MAX} value={question} placeholder="比如：年底换工作合不合适" onChange={(e) => setQuestion(e.target.value)} />
+            <Textarea rows={2} maxLength={QUESTION_MAX} value={question} placeholder="比如：年底换工作合不合适 / 今年能不能遇到对的人" onChange={(e) => setQuestion(e.target.value)} />
           </Field>
         </div>
       </Panel>
 
       <Button variant="primary" block disabled={!ready} onClick={go}>
-        {busy ? '婆婆在摇签……' : `求一签${level ? ` · 排盘 L${level}` : ''}`}
+        {busy ? '婆婆在细批……' : `求一签${level ? ` · 排盘 L${level}` : ''}`}
       </Button>
+      {busy && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', textAlign: 'center' }}>写得很细，一般要一到三分钟，全面详批更久。别关页面。</div>}
       {busy && (
         <Button variant="ghost" block onClick={() => abortRef.current?.abort()}>
           不等了
