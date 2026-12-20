@@ -3,7 +3,7 @@
  * 不包含 API Key（Key 只在 localStorage，不进备份）。
  */
 import { db } from '@/db/db';
-import type { AchievementRecord, Interaction, Person, Quest, SettingRecord } from '@/db/types';
+import type { AchievementRecord, Interaction, Person, Quest, SettingRecord, AskReading } from '@/db/types';
 import { updateSettings } from '@/db/settings';
 import { dateStamp, saveFile } from './file';
 
@@ -21,6 +21,8 @@ export interface BackupFile {
   quests: Quest[];
   achievements: AchievementRecord[];
   settings: SettingRecord[];
+  /** 求过的签（老备份没有） */
+  readings?: AskReading[];
 }
 
 export interface MeFile {
@@ -31,14 +33,15 @@ export interface MeFile {
 }
 
 export async function collectBackup(): Promise<BackupFile> {
-  const [persons, interactions, quests, achievements, settings] = await Promise.all([
+  const [persons, interactions, quests, achievements, settings, readings] = await Promise.all([
     db.persons.toArray(),
     db.interactions.toArray(),
     db.quests.toArray(),
     db.achievements.toArray(),
     db.settings.toArray(),
+    db.readings.toArray(),
   ]);
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, appVersion: __APP_VERSION__, exportedAt: Date.now(), persons, interactions, quests, achievements, settings };
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, appVersion: __APP_VERSION__, exportedAt: Date.now(), persons, interactions, quests, achievements, settings, readings };
 }
 
 function jsonBlob(obj: unknown): Blob {
@@ -98,6 +101,7 @@ export async function applyBackup(data: BackupFile): Promise<void> {
     await db.quests.bulkPut(data.quests);
     await db.achievements.bulkPut(data.achievements);
     await db.settings.bulkPut(data.settings);
+    if (Array.isArray(data.readings)) await db.readings.bulkPut(data.readings);
   });
 }
 

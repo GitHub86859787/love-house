@@ -26,10 +26,11 @@ export async function updatePerson(id: string, patch: Partial<Person>): Promise<
 }
 
 export async function deletePerson(id: string): Promise<void> {
-  await db.transaction('rw', db.persons, db.interactions, db.quests, async () => {
+  await db.transaction('rw', [db.persons, db.interactions, db.quests, db.readings], async () => {
     await db.persons.delete(id);
     await db.interactions.where('personId').equals(id).delete();
     await db.quests.where('personId').equals(id).delete();
+    await db.readings.where('personId').equals(id).delete();
   });
 }
 
@@ -38,7 +39,8 @@ export async function deletePerson(id: string): Promise<void> {
  * 只留名字 / 称呼 / 关系 / 生日 / 头像 / 认识日期。
  */
 export async function clearPersonData(id: string): Promise<void> {
-  await db.transaction('rw', db.persons, db.interactions, db.quests, async () => {
+  await db.transaction('rw', [db.persons, db.interactions, db.quests, db.readings], async () => {
+    await db.readings.where('personId').equals(id).delete();
     const p = await db.persons.get(id);
     if (!p) return;
     await db.interactions.where('personId').equals(id).delete();

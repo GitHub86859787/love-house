@@ -11,6 +11,7 @@ import { TooltipProvider } from '@/ui/Tooltip';
 import { MilestoneWatcher } from '@/features/milestones/MilestoneWatcher';
 import { AchievementWatcher } from '@/features/collection/AchievementWatcher';
 import { BookJobWatcher } from '@/features/fortune/BookJobWatcher';
+import { AskJobWatcher } from '@/features/ask/AskJobWatcher';
 import { ToastProvider } from '@/ui/Toast';
 import { Page } from './Layout';
 
@@ -61,6 +62,7 @@ export function App() {
         <MilestoneWatcher />
         <AchievementWatcher />
         <BookJobWatcher />
+        <AskJobWatcher />
       </TooltipProvider>
     </ToastProvider>
   );

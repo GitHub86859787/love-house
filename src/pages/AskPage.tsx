@@ -1,12 +1,12 @@
 /**
- * 「帮 TA 看看」：替朋友求一支签。可以选村里的人，也可以临时填个生日（不保存）。
- * 结果画成一张长图，一键存图发给朋友；不写进数据库，不参与任何计分。
+ * 「帮 TA 看看」：替朋友求一支签。可以选村里的人，也可以临时填个生日。
+ * 后台写（离开页面也接着写），写完存进「看过的签」，随时回看、存图；不参与任何计分。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db/db';
-import type { Birth, Person } from '@/db/types';
+import type { AskReading, Birth } from '@/db/types';
 import { Page, PageHeader } from '@/app/Layout';
 import { Panel, Inset } from '@/ui/Panel';
 import { Button } from '@/ui/Button';
@@ -14,13 +14,12 @@ import { Chip, Chips, Field, Input, Row, Select, Textarea } from '@/ui/Field';
 import { useToast } from '@/ui/Toast';
 import { Avatar } from '@/pixel/avatar/Avatar';
 import { useAi } from '@/features/ai/useAi';
-import { friendlyError } from '@/ai/client';
 import { play } from '@/audio/sound';
 import { FORTUNE_TELLER } from '@/config/fortune-prompt';
 import { DialogueBox } from '@/features/fortune/DialogueBox';
 import { SHICHEN_OPTIONS } from '@/fortune/chart';
-import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, askBlocker, buildAskPrompt, canAsk, topicDef, topicLabel, type AskPeriod, type AskResult, type AskTopic } from '@/fortune/askCore';
-import { askFortune } from '@/fortune/ask';
+import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, askBlocker, buildAskPrompt, canAsk, periodLabel, topicDef, topicLabel, type AskPeriod, type AskTopic } from '@/fortune/askCore';
+import { cancelAskJob, onAskJobDone, startAskJob, useAskJobs } from '@/fortune/askJobs';
 import type { Gender } from '@/fortune/dayun';
 import { updatePerson } from '@/db/persons';
 import { drawAskCard, ASK_CARD_W } from '@/features/ask/card';
@@ -50,20 +49,26 @@ export function AskPage() {
   const [topic, setTopic] = useState<AskTopic>('wealth');
   const [period, setPeriod] = useState<AskPeriod>('life');
   const [tempGender, setTempGender] = useState<Gender | ''>('');
-  const [progress, setProgress] = useState(0);
   const [question, setQuestion] = useState('');
   const [status, setStatus] = useState<'single' | 'taken' | ''>('');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ r: AskResult; name: string; person: Person | null; topic: AskTopic; period: AskPeriod; question: string; date: Date } | null>(null);
+  const jobs = useAskJobs();
+  const busy = jobs.length > 0;
+  const readings = useLiveQuery(() => db.readings.orderBy('createdAt').reverse().toArray(), []);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened: AskReading | null = (readings ?? []).find((r) => r.id === openId) ?? null;
   const [cardUrl, setCardUrl] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const resultRef = useRef<HTMLDivElement | null>(null);
 
   // 没有人可选时默认临时填
   useEffect(() => {
     if (persons && who.kind === 'person' && !persons.some((p) => p.id === who.id)) setWho({ kind: 'temp' });
   }, [persons, who]);
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // 在这个页面上等着时，写好了直接打开
+  useEffect(() => onAskJobDone((r) => { if (r.ok && r.readingId) setOpenId(r.readingId); }), []);
+  useEffect(() => {
+    if (opened) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [opened?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const person = who.kind === 'person' ? (persons ?? []).find((p) => p.id === who.id) ?? null : null;
   const tempBirth: Birth | undefined = useMemo(() => {
@@ -85,50 +90,44 @@ export function AskPage() {
     else setTempGender(g);
   };
 
-  const go = async () => {
+  const go = () => {
     if (!birth || !canAsk(birth)) return;
     play('pop');
-    setBusy(true);
-    setProgress(0);
-    setResult(null);
-    setCardUrl(null);
-    abortRef.current?.abort();
-    const ac = new AbortController();
-    abortRef.current = ac;
-    try {
-      const r = await askFortune({ name, birth, topic, period, question, gender, status: topic === 'love' || topic === 'overall' ? status : '' }, ai.fortuneModel, ac.signal, setProgress);
-      setResult({ r, name, person, topic, period, question: question.trim(), date: new Date() });
-      play('done');
-    } catch (e) {
-      if (!ac.signal.aborted) toast(friendlyError(e), 'error');
-    } finally {
-      setBusy(false);
-    }
+    setOpenId(null);
+    startAskJob({
+      input: { name, birth, topic, period, question, gender, status: topic === 'love' || topic === 'overall' ? status : '' },
+      topicName: topicLabel(topic),
+      model: ai.fortuneModel,
+      personId: person?.id,
+      avatar: person?.avatar,
+    });
+    toast('婆婆开始写了，可以先去别处逛逛，写好了会提醒你');
   };
 
-  // 结果出来就画卡
+  // 打开一支签就画卡
   useEffect(() => {
-    if (!result) return;
+    setCardUrl(null);
+    if (!opened) return;
     let alive = true;
     ensureFont().then(() => {
       if (!alive) return;
       const c = canvasRef.current ?? document.createElement('canvas');
       canvasRef.current = c;
-      drawAskCard(c, { name: result.name, avatar: result.person?.avatar, topic: result.topic, period: result.period, question: result.question, result: result.r, date: result.date }, 2);
+      drawAskCard(c, { name: opened.name, avatar: opened.avatar, topic: opened.topic, period: opened.period, question: opened.question, result: opened.result, date: new Date(opened.createdAt) }, 2);
       setCardUrl(c.toDataURL('image/png'));
     });
     return () => {
       alive = false;
     };
-  }, [result]);
+  }, [opened]);
 
   const save = async () => {
     const c = canvasRef.current;
-    if (!c || !result) return;
+    if (!c || !opened) return;
     try {
       const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
       if (!blob) throw new Error('存图失败');
-      const how = await saveFile(blob, `星婆婆的签-${result.name || '朋友'}-${topicLabel(result.topic)}.png`);
+      const how = await saveFile(blob, `星婆婆的签-${opened.name || '朋友'}-${topicLabel(opened.topic)}.png`);
       toast(how === 'shared' ? '已交给系统分享，可以存到相册或直接发给 TA' : '图片已下载');
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') toast('取消了');
@@ -136,13 +135,19 @@ export function AskPage() {
     }
   };
 
-  const lines = useMemo(() => busy ? WAIT_LINES : result ? [`这支签是「${result.r.sign}」。存下来发给 ${result.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情、健康、事业都能看，一项一项给你写细。大主意还得 TA 自己拿。'], [busy, result]);
+  const remove = async (r: AskReading) => {
+    if (!window.confirm(`删掉替${r.name || '朋友'}求的这支「${topicLabel(r.topic)}」签？`)) return;
+    await db.readings.delete(r.id);
+    if (openId === r.id) setOpenId(null);
+  };
+
+  const lines = useMemo(() => busy ? WAIT_LINES : opened ? [`这支签是「${opened.result.sign}」。存下来发给 ${opened.name || 'TA'} 吧，图个乐呵。`] : ['替谁问？问什么？说给婆婆听。', '财运、感情、健康、事业都能看，一项一项给你写细。大主意还得 TA 自己拿。'], [busy, opened]);
 
   return (
     <Page>
       <PageHeader title="帮 TA 看看" subtitle={`替人求签 · ${FORTUNE_TELLER.name}`} left={<Button variant="ghost" iconName="back" aria-label="返回" onClick={() => nav('/fortune')} />} />
 
-      <DialogueBox speaker={FORTUNE_TELLER.name} lines={lines} resetKey={busy ? 1 : result ? 2 : 0} />
+      <DialogueBox speaker={FORTUNE_TELLER.name} lines={lines} resetKey={busy ? 1 : opened ? `o${opened.id}` : 0} />
 
       {!ai.available && (
         <Inset>
@@ -158,7 +163,7 @@ export function AskPage() {
           <button type="button" className={`${fstyles.pick} px-corner-sm ${who.kind === 'temp' ? fstyles.pickActive : ''}`} onClick={() => setWho({ kind: 'temp' })}>
             <span style={{ width: 48, height: 48, display: 'grid', placeItems: 'center', fontSize: 24 }}>？</span>
             <span className={fstyles.pickName}>临时填</span>
-            <span className={fstyles.level}>不保存</span>
+            <span className={fstyles.level}>不进村</span>
           </button>
           {others.map((p) => (
             <button key={p.id} type="button" className={`${fstyles.pick} px-corner-sm ${who.kind === 'person' && who.id === p.id ? fstyles.pickActive : ''}`} onClick={() => setWho({ kind: 'person', id: p.id })}>
@@ -276,31 +281,60 @@ export function AskPage() {
       <Button variant="primary" block disabled={!ready} onClick={go}>
         {busy ? '婆婆在细批……' : '求一签'}
       </Button>
-      {busy && (
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', textAlign: 'center' }}>
-          已写 {progress} 字 · {period === 'life' ? '一生详批要按大运逐步写，一般三到八分钟，全面详批更久' : '一般一到三分钟'}。别关页面。
+      {jobs.map((j) => (
+        <Inset key={j.id}>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>
+            正在写：替{j.name || '朋友'}求的「{j.topicName}」· {periodLabel(j.period)} · 已写 {j.chars} 字
+            <div>{j.period === 'life' ? '一生详批要按大运逐步写，一般三到八分钟。' : '一般一到三分钟。'}可以去别的页面，写好了会提醒你，签会存在下面「看过的签」里。</div>
+          </div>
+          <Button size="small" variant="ghost" style={{ marginTop: 6 }} onClick={() => cancelAskJob(j.id)}>
+            不等了
+          </Button>
+        </Inset>
+      ))}
+
+      {opened && (
+        <div ref={resultRef}>
+          <Panel title={`「${opened.result.sign}」`} tight>
+            {cardUrl ? <img src={cardUrl} alt={`星婆婆替 ${opened.name} 求的签`} style={{ width: '100%', maxWidth: ASK_CARD_W, display: 'block', margin: '0 auto', imageRendering: 'pixelated' }} /> : <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>正在画签……</div>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+              <Button variant="primary" block disabled={!cardUrl} onClick={save}>
+                存成一张图
+              </Button>
+              <Button variant="ghost" block onClick={() => setOpenId(null)}>
+                收起
+              </Button>
+            </div>
+          </Panel>
         </div>
       )}
-      {busy && (
-        <Button variant="ghost" block onClick={() => abortRef.current?.abort()}>
-          不等了
-        </Button>
-      )}
 
-      {result && (
-        <Panel title={`「${result.r.sign}」`} tight>
-          {cardUrl ? <img src={cardUrl} alt={`星婆婆替 ${result.name} 求的签`} style={{ width: '100%', maxWidth: ASK_CARD_W, display: 'block', margin: '0 auto', imageRendering: 'pixelated' }} /> : <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>正在画签……</div>}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
-            <Button variant="primary" block disabled={!cardUrl} onClick={save}>
-              存成一张图
-            </Button>
-            <Button variant="ghost" block disabled={busy} onClick={go}>
-              再摇一支
-            </Button>
-          </div>
-          <div style={{ fontSize: 10, color: 'var(--ink-soft)', marginTop: 6 }}>签不保存在村里，也不影响任何心数和任务。</div>
-        </Panel>
-      )}
+      <Panel title={`看过的签${readings?.length ? ` · ${readings.length}` : ''}`} tight>
+        {!readings?.length && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>求过的签都会存在这里，随时回看、重新存图。</div>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {(readings ?? []).map((r) => (
+            <div
+              key={r.id}
+              className="px-corner-sm"
+              onClick={() => setOpenId(r.id)}
+              role="button"
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', cursor: 'pointer', background: openId === r.id ? 'var(--gold)' : 'var(--paper-dark)', border: '2px solid var(--paper-deep)' }}
+            >
+              {r.avatar ? <Avatar config={r.avatar} scale={1} /> : <span style={{ width: 24, textAlign: 'center' }}>？</span>}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {r.name || '朋友'} ·「{r.result.sign}」
+                </div>
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>
+                  {topicLabel(r.topic)} · {periodLabel(r.period)} · {new Date(r.createdAt).toLocaleDateString('zh-CN')}
+                </div>
+              </div>
+              <Button size="small" variant="ghost" aria-label="删除" iconName="trash" onClick={(e) => { e.stopPropagation(); void remove(r); }} />
+            </div>
+          ))}
+        </div>
+        <div style={{ fontSize: 10, color: 'var(--ink-soft)', marginTop: 6 }}>签不影响任何心数和任务。删掉村里的人，TA 的签也会一起删掉。</div>
+      </Panel>
     </Page>
   );
 }

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { AchievementRecord, Interaction, Person, Quest, SettingRecord } from './types';
+import type { AchievementRecord, AskReading, Interaction, Person, Quest, SettingRecord } from './types';
 
 export class VillageDB extends Dexie {
   persons!: EntityTable<Person, 'id'>;
@@ -7,6 +7,7 @@ export class VillageDB extends Dexie {
   quests!: EntityTable<Quest, 'id'>;
   achievements!: EntityTable<AchievementRecord, 'id'>;
   settings!: EntityTable<SettingRecord, 'key'>;
+  readings!: EntityTable<AskReading, 'id'>;
 
   constructor() {
     super('renqing-village');
@@ -40,6 +41,15 @@ export class VillageDB extends Dexie {
             p.taboos ??= [];
           }),
       );
+    // v3：「帮 TA 看看」求过的签
+    this.version(3).stores({
+      persons: 'id, name, relation, affection, lastInteractionAt, createdAt, isMe',
+      interactions: 'id, personId, at, type, [personId+at]',
+      quests: 'id, ruleKey, personId, status, dueDate, type',
+      achievements: 'id',
+      settings: 'key',
+      readings: 'id, personId, createdAt',
+    });
   }
 }
 

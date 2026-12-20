@@ -1,5 +1,6 @@
 import type { RelationType } from '@/config/relations';
 import type { PreferenceCategory, PreferenceTier } from '@/config/reactions';
+import type { AskPeriod, AskResult, AskTopic } from '@/fortune/askCore';
 export type { PreferenceCategory, PreferenceTier };
 
 /** 像素头像配置：每个部件独立的形状索引 + 颜色 */
@@ -188,4 +189,21 @@ export interface AchievementRecord {
 export interface SettingRecord {
   key: string;
   value: unknown;
+}
+
+/** 「帮 TA 看看」求过的签：存下来随时回看、重新存图 */
+export interface AskReading {
+  id: string;
+  createdAt: number;
+  /** 村里的人有 id；临时填的没有 */
+  personId?: string;
+  name: string;
+  avatar?: AvatarConfig;
+  birth: Birth;
+  gender?: 'male' | 'female';
+  topic: AskTopic;
+  period: AskPeriod;
+  question?: string;
+  status?: 'single' | 'taken' | '';
+  result: AskResult;
 }
