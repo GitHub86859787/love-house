@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { daYunOf, daYunToText, ganZhiWuXing } from './dayun';
-import { askBlocker, buildAskPrompt, topicDef } from './askCore';
+import { askBlocker, buildAskPrompt, buildBodyParts, buildHeadPart, sectionPlan, topicDef } from './askCore';
+import { daYunOf as dy } from './dayun';
 
 const birth = { year: 1998, month: 3, day: 12, hour: 9, minute: 20 };
 const today = new Date(2026, 11, 20);
@@ -65,5 +66,30 @@ describe('一生详批的提示词', () => {
     expect(askBlocker(birth, 'life', undefined)).toMatch(/性别/);
     expect(askBlocker(birth, 'life', 'female')).toBeNull();
     expect(askBlocker({ month: 3, day: 12 }, 'month', undefined)).toBeNull();
+  });
+});
+
+describe('拆成几路同时写', () => {
+  const head = { sign: '花开', summary: '一句话', ratings: [{ aspect: '桃花', stars: 4, note: '旺' }] };
+  it('签头只写签头字段，不写小节和走势', () => {
+    const { part } = buildHeadPart({ name: '小美', birth, topic: 'love', period: 'life', gender: 'female' }, today);
+    expect(part.user).toContain('这一次只写签头');
+    expect(part.user).toContain(`一共 ${topicDef('love').aspects.length} 条`);
+  });
+  it('一生·全面详批：小节三节一组，所有小节都分到了，外加一路走势；签头结论带进每一路', () => {
+    const input = { name: '小美', birth, topic: 'overall' as const, period: 'life' as const, gender: 'female' as const };
+    const plan = sectionPlan(input, dy(birth, 'female', today));
+    const { parts } = buildBodyParts(input, head, today);
+    const sec = parts.filter((p) => p.kind === 'sections');
+    expect(sec.every((p) => (p.titles?.length ?? 0) <= 3)).toBe(true);
+    expect(sec.flatMap((p) => p.titles)).toEqual(plan.map((x) => x.title));
+    expect(parts.filter((p) => p.kind === 'timeline').length).toBe(1);
+    for (const p of parts) expect(p.user).toContain('签名「花开」');
+    expect(parts.length).toBeGreaterThanOrEqual(5);
+  });
+  it('看这个月：四节一组，走势按周', () => {
+    const { parts } = buildBodyParts({ name: 'x', birth, topic: 'wealth', period: 'month' }, head, today);
+    expect(parts.filter((p) => p.kind === 'sections').every((p) => (p.titles?.length ?? 0) <= 4)).toBe(true);
+    expect(parts.find((p) => p.kind === 'timeline')!.user).toContain('走势按「周」写，一共 4 个');
   });
 });
