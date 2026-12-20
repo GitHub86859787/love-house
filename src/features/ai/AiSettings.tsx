@@ -69,7 +69,7 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
               ))}
             </Select>
           </Field>
-          <Field label="命书 / 合盘用的模型" hint="默认 Opus 5，一章一章写、写得细，输出不设上限">
+          <Field label="命书 / 合盘用的模型" hint="默认 Opus 5，写得更细">
             <Select value={settings.fortuneModel || DEFAULT_FORTUNE_MODEL} onChange={(e) => updateSettings({ fortuneModel: e.target.value })}>
               {AI_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>

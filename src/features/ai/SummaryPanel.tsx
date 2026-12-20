@@ -4,7 +4,7 @@ import { db } from '@/db/db';
 import type { Person } from '@/db/types';
 import { updatePerson } from '@/db/persons';
 import { summaryHash, summaryInput } from '@/ai/summaryInput';
-import { estimateTokens, friendlyError } from '@/ai/client';
+import { friendlyError } from '@/ai/client';
 import { Panel } from '@/ui/Panel';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Toast';
@@ -23,7 +23,6 @@ export function SummaryPanel({ person }: { person: Person }) {
   const hash = summaryHash(input, ai.model);
   const cached = person.aiSummary;
   const stale = !cached || cached.sourceHash !== hash;
-  const tokens = estimateTokens(input) + 300;
 
   const run = async () => {
     setBusy(true);
@@ -56,7 +55,7 @@ export function SummaryPanel({ person }: { person: Person }) {
             </span>
             {stale && (
               <Button size="small" variant="ghost" disabled={busy} onClick={run}>
-                {busy ? '生成中…' : `更新（约 ${tokens} token）`}
+                {busy ? '生成中…' : '更新'}
               </Button>
             )}
           </div>
@@ -65,7 +64,7 @@ export function SummaryPanel({ person }: { person: Person }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 4 }}>
           <span style={{ flex: 1, fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>让 AI 根据你记的资料写一段"你眼中的 TA"。</span>
           <Button size="small" variant="primary" disabled={busy} onClick={run}>
-            {busy ? '生成中…' : `生成（约 ${tokens} token）`}
+            {busy ? '生成中…' : '生成'}
           </Button>
         </div>
       )}

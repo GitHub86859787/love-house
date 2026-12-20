@@ -27,14 +27,14 @@ export function FortuneTab({ person }: { person: Person }) {
         <>
           <div className={styles.head}>
             <div style={{ flex: 1, fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>
-              完整度 L{chart.level} · {chart.levelLabel}
+              {chart.levelLabel}
               {chart.lunarInputNote && <div style={{ color: 'var(--danger)' }}>{chart.lunarInputNote}。如果 TA 过的是公历生日，去编辑里取消「农历」。</div>}
               {chart.level < 3 && <div>补充{chart.level === 1 ? '出生年份' : '时辰'}可以翻开更多章。</div>}
             </div>
           </div>
           <ChartSummaryRow chart={chart} />
           <Button size="small" variant="ghost" onClick={() => setDetails((v) => !v)}>
-            {details ? '收起排盘细节' : '看排盘细节（本地算的，不用 AI）'}
+            {details ? '收起排盘细节' : '看排盘细节'}
           </Button>
           {details && <ChartCards chart={chart} />}
         </>

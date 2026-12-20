@@ -78,7 +78,6 @@ export function AskPage() {
   const name = person ? person.nickname || person.name : tempName.trim();
   const gender: Gender | undefined = (person ? person.gender : tempGender || undefined) ?? undefined;
   const prompt = birth ? buildAskPrompt({ name, birth, topic, period, gender }) : null;
-  const level = prompt?.chart.level ?? 0;
   const blocker = askBlocker(birth, period, gender);
   const ready = !blocker && ai.available && !busy;
   const pickGender = (g: Gender) => {
@@ -275,7 +274,7 @@ export function AskPage() {
 
       {blocker && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', textAlign: 'center' }}>{blocker}</div>}
       <Button variant="primary" block disabled={!ready} onClick={go}>
-        {busy ? '婆婆在细批……' : `求一签${level ? ` · 排盘 L${level}` : ''}`}
+        {busy ? '婆婆在细批……' : '求一签'}
       </Button>
       {busy && (
         <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', textAlign: 'center' }}>

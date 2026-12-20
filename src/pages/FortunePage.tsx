@@ -136,8 +136,7 @@ export function FortunePage() {
               <Avatar config={me.avatar} scale={2} />
               <span className={styles.pickName}>我</span>
               <span className={styles.level}>
-                L{buildChart(me.birth).level}
-                {writtenCount(me) ? ` · ${writtenCount(me)} 章` : ''}
+                {writtenCount(me) ? `${writtenCount(me)} 章` : buildChart(me.birth).level ? '还没写' : '缺生日'}
               </span>
             </button>
           )}
@@ -146,8 +145,7 @@ export function FortunePage() {
               <Avatar config={p.avatar} scale={2} />
               <span className={styles.pickName}>{p.nickname || p.name}</span>
               <span className={styles.level}>
-                L{buildChart(p.birth).level}
-                {writtenCount(p) ? ` · ${writtenCount(p)} 章` : ''}
+                {writtenCount(p) ? `${writtenCount(p)} 章` : buildChart(p.birth).level ? '还没写' : '缺生日'}
               </span>
             </button>
           ))}
@@ -157,7 +155,7 @@ export function FortunePage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
             <Inset>
               <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>
-                {level === 0 ? FORTUNE_TELLER.noBirth : `完整度 L${level} · ${chart?.levelLabel}`}
+                {level === 0 ? FORTUNE_TELLER.noBirth : chart?.levelLabel}
                 {level > 0 && level < 3 && <div>补充{level === 1 ? '出生年份' : '时辰'}可以翻开更多章。</div>}
                 {level > 0 && (
                   <div>

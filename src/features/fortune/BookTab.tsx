@@ -169,7 +169,7 @@ export function BookTab({ person }: { person: Person }) {
               <Avatar config={person.avatar} scale={3} />
               <div className={styles.coverTitle}>{person.isMe ? '我' : person.nickname || person.name}的命书</div>
               <div className={styles.coverSub}>
-                {FORTUNE_TELLER.name}执笔 · 完整度 L{chart.level}
+                {FORTUNE_TELLER.name}执笔
                 {chart.lunarInputNote && <div style={{ color: 'var(--danger)' }}>{chart.lunarInputNote}</div>}
               </div>
             </div>
