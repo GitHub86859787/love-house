@@ -658,64 +658,7 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
   return lines.join('\n');
 }
 
-export const WEALTH_TIERS = ['温饱', '小康', '小富', '中富', '大富'] as const;
-
-/**
- * 财富层次参考档：按几项打分（不是古书原法，是把常用的判断依据量化，免得 AI 一律往中间靠）。
- * 身能担财、财有根有库、食伤生财、财官相生加分；财多身弱、身旺无财、比劫重、好运少扣分。
- */
-export function wealthTierScore(b: BaziInfo, dy: DaYunInfo | null): { score: number; tier: (typeof WEALTH_TIERS)[number]; items: string[]; unreliable: boolean } {
-  const dm = wxOfGan(b.day.gan);
-  const st = strengthOf(b);
-  const caiWx = CTRL[dm];
-  const shiWx = GEN[dm];
-  const guanWx = (Object.keys(CTRL) as WuXing[]).find((k) => CTRL[k] === dm)!;
-  const ps = [b.year, b.month, b.day, b.hour].filter(Boolean) as Pillar[];
-  const caiTou = ps.filter((p) => p !== b.day && wxOfGan(p.gan) === caiWx).length;
-  const caiRoot = ps.filter((p) => wxOfGan(ZHI_HIDE[p.zhi][0]) === caiWx).length;
-  const cai = st.percent[caiWx], shi = st.percent[shiWx], sup = st.supportPct;
-  const ys = yongShen(b);
-  const good = (dy?.steps ?? []).filter((s) => luckScore(s.ganZhi, ys) >= 1.5);
-  const items: string[] = [];
-  let score = 0;
-  const add = (n: number, why: string) => {
-    score += n;
-    items.push(`${n > 0 ? '+' : ''}${n} ${why}`);
-  };
-  const pf = patternFlags(b);
-  const congCai = pf.cong?.startsWith('从财') ?? false;
-  if (congCai) add(2, '从财倾向，顺财而行');
-  else if (sup >= 35 && sup <= 60 && cai >= 15) add(2, '身财大致平衡，担得起财');
-  else if (sup < 35 && cai + shi > 55) add(-1, '财多身弱，钱多过手、难守');
-  else if (sup > 60 && cai < 10) add(-1, '身旺财轻，有力气没财可抓');
-  if (caiTou >= 1) add(1, `财星透干 ${caiTou} 个`);
-  if (caiRoot >= 2) add(2, `财星在地支本气 ${caiRoot} 处，根深`);
-  else if (caiRoot === 1) add(1, '财星在地支本气 1 处，有根');
-  else add(-1, '财星在地支本气无根');
-  if (pf.caiDamage.length) add(-Math.min(2, pf.caiDamage.length), `财星受破（${pf.caiDamage.join('；')}）`);
-  if (pf.tiaohou?.includes('急需')) add(-1, '调候不足');
-  if (!pf.cong) {
-    if (ys.caiRole === '喜') add(1, '财星是喜用');
-    else if (ys.caiRole === '忌') add(-1, '财星是忌神');
-  }
-  const ku = KU[caiWx];
-  if (ps.some((p) => ku.includes(p.zhi))) add(1, `原局有财库${ku.join('、')}`);
-  if (shi > 0 && cai > 0) add(1, '食伤生财成链');
-  if (cai > 0 && st.percent[guanWx] > 0) add(1, '财官相生');
-  if (st.percent[dm] > 25) add(-1, `比劫约 ${st.percent[dm]}%，分财的多`);
-  if (dy) {
-    // 大运按引动算：走喜用、并且引动了财星或财库的才算真正的财运
-    const wealthy = good.filter((st2) => wealthReading(st2.ganZhi, b, ys).stars >= 4);
-    if (wealthy.length >= 3) add(2, `一生财运 4 星以上的大运 ${wealthy.length} 步`);
-    else if (wealthy.length >= 1) add(1, `一生财运 4 星以上的大运 ${wealthy.length} 步`);
-    else add(-1, '一生没有财运 4 星以上的大运');
-    if (wealthy.filter((x) => x.endAge >= 25 && x.startAge <= 55).length >= 2) add(1, '其中至少两步落在 25–55 岁的当打之年');
-  }
-  const tier = score <= 1 ? '温饱' : score <= 3 ? '小康' : score <= 5 ? '小富' : score <= 7 ? '中富' : '大富';
-  return { score, tier, items, unreliable: false };
-}
-
-/** 判断财富层次要用的几样：程序列事实并给参考档 */
+/** 财的结构：程序列事实（不定财富档次，八字看不出绝对金额） */
 function wealthLevelFactors(b: BaziInfo, dy: DaYunInfo | null): string[] {
   const dm = wxOfGan(b.day.gan);
   const st = strengthOf(b);
@@ -728,9 +671,8 @@ function wealthLevelFactors(b: BaziInfo, dy: DaYunInfo | null): string[] {
   const has = (wx: WuXing) => st.percent[wx] > 0;
   const ys = yongShen(b);
   const goodSteps = (dy?.steps ?? []).filter((s) => wealthReading(s.ganZhi, b, ys).stars >= 4);
-  const ws = wealthTierScore(b, dy);
   const out = [
-    '判断财富层次用的几样（程序列的事实）：',
+    '财的结构（程序列的事实）：',
     `- 日主${ys.state}（生扶约 ${st.supportPct}%）；用神${ys.yong.join('、')}，财星为${ys.caiRole}`,
     `- 财星透干 ${caiTou} 个，财星在地支本气 ${caiRoot} 处`,
     `- 食伤生财：${has(shiWx) && has(caiWx) ? '原局食伤和财星都有，成链' : '链条不全'}`,
@@ -738,6 +680,5 @@ function wealthLevelFactors(b: BaziInfo, dy: DaYunInfo | null): string[] {
     `- 比劫（分财）约 ${st.percent[dm]}%`,
   ];
   if (dy) out.push(`- 一生大运里财运 4 星以上的有 ${goodSteps.length} 步：${goodSteps.map((s) => `${s.ganZhi}（${s.startAge}–${s.endAge}岁）`).join('、') || '无'}`);
-  out.push(`- 程序参考档：${ws.tier}（${ws.items.join('；')}；合计 ${ws.score} 分，≤1 温饱、2–3 小康、4–5 小富、6–7 中富、≥8 大富）`);
   return out;
 }

@@ -110,7 +110,7 @@ describe('专项看点', () => {
   });
   it('看一生·财运：开头两节是讲财的，不是泛泛的命局和性格；并要求只谈这一题', () => {
     const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
-    expect(user).toContain('「财富格局与层次：这辈子是什么级别的财」');
+    expect(user).toContain('「财富格局：财的结构与强弱」');
     expect(user).not.toContain('「性情底色与一生的主线」');
     expect(user).toContain('这一题的专项看点');
     expect(system).toMatch(/只谈这一题/);
@@ -122,50 +122,34 @@ describe('财富层次', () => {
     const { topicFocusText } = await import('./baziData');
     const dy = daYunOf(birth, 'female', today);
     const t = topicFocusText(bazi, 'wealth', { birthYear: 1997, dayun: dy, period: 'life', today, gender: 'female' });
-    expect(t).toContain('判断财富层次用的几样');
+    expect(t).toContain('财的结构（程序列的事实）');
+    expect(t).not.toMatch(/温饱|小康|小富|中富|大富/);
     expect(t).toContain('日主身弱');
     expect(t).toContain('财星透干 1 个');
     expect(t).toMatch(/一生大运里财运 4 星以上的有 \d 步/);
     expect(t).toMatch(/每年财运（/);
     const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
-    expect(user).toContain('「财富格局与层次：这辈子是什么级别的财」');
-    expect(user).toContain('温饱、小康、小富、中富、大富');
-    expect(system).toMatch(/summary 里要点明这辈子的财富层次/);
+    expect(user).toContain('「财富格局：财的结构与强弱」');
+    expect(user).toContain('不说「小富」「中富」这类档次');
+    expect(system).toMatch(/summary 里要点明财的结构/);
   });
 });
 
-describe('财富参考档', () => {
-  it('不同的盘落在不同的档，不会全挤在小富', async () => {
-    const { wealthTierScore } = await import('./baziData');
-    const charts = [
-      { year: '丁丑', month: '庚戌', day: '丙申', hour: '戊子' },
-      { year: '甲寅', month: '丙寅', day: '甲寅', hour: '丙寅' }, // 木旺无财
-      { year: '戊辰', month: '丙辰', day: '甲寅', hour: '戊辰' }, // 财多有根
-      { year: '庚申', month: '甲申', day: '甲申', hour: '庚午' }, // 官杀重身弱
-      { year: '癸亥', month: '乙卯', day: '丙午', hour: '辛卯' },
-    ];
-    const tiers = charts.map((c) => wealthTierScore(baziFromManual(c), null).tier);
-    expect(new Set(tiers).size).toBeGreaterThanOrEqual(3);
-    expect(wealthTierScore(baziFromManual(charts[1]), null).tier).toBe('温饱');
-  });
-  it('提示词不再用「小富偏上」当例子，并要求以参考档为准', () => {
-    const { user } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
-    expect(user).not.toContain('小富偏上');
-    expect(user).toContain('以「程序参考档」为准');
-    expect(user).toMatch(/程序参考档：(温饱|小康|小富|中富|大富)/);
+describe('不定财富档次', () => {
+  it('提示词里没有档次', () => {
+    const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
+    expect(user).not.toContain('程序参考档');
+    expect(user + system).not.toMatch(/温饱、小康|小富偏上/);
   });
 });
 
 describe('格局提醒', () => {
   it('从财：日主无根、生扶极少，按从财论，不按财多身弱扣分', async () => {
-    const { patternFlags, wealthTierScore, yongShen } = await import('./baziData');
+    const { patternFlags, yongShen } = await import('./baziData');
     // 甲木日主生于戌月，四柱土为主，地支无木无水
     const b = baziFromManual({ year: '戊戌', month: '戊戌', day: '甲戌', hour: '己巳' });
     const pf = patternFlags(b);
     expect(pf.cong ?? '').toMatch(/^从财倾向/);
-    const ws = wealthTierScore(b, null);
-    expect(ws.items.join()).toContain('从财倾向');
-    expect(ws.items.join()).not.toContain('财多身弱');
     expect(yongShen(b).yong).toEqual(['土']);
     expect(yongShen(b).caiRole).toBe('喜');
   });

@@ -12,7 +12,7 @@ export function graceDaysOf(person: Person, settings: Settings): number {
   return person.staleDaysOverride ?? settings.graceDays[person.relation] ?? RELATIONS[person.relation].staleDays;
 }
 
-/** "多久没联系"的起点：最后互动日，没有则认识日，再没有则建档日 */
+/** "多久没联系"的起点：最后互动日；没有互动则从加进村子那天算（认识日更晚时用认识日） */
 export function lastContactDate(person: Person): Date {
   if (person.lastInteractionAt) return new Date(person.lastInteractionAt);
   // 还没记过互动：从加进村子那天算，不从认识那天算（认识多年不代表多年没联系）
