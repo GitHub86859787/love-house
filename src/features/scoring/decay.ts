@@ -15,8 +15,13 @@ export function graceDaysOf(person: Person, settings: Settings): number {
 /** "多久没联系"的起点：最后互动日，没有则认识日，再没有则建档日 */
 export function lastContactDate(person: Person): Date {
   if (person.lastInteractionAt) return new Date(person.lastInteractionAt);
-  if (person.metOn) return parseDateKey(person.metOn);
-  return new Date(person.createdAt);
+  // 还没记过互动：从加进村子那天算，不从认识那天算（认识多年不代表多年没联系）
+  const added = new Date(person.createdAt);
+  if (person.metOn) {
+    const met = parseDateKey(person.metOn);
+    if (met.getTime() > added.getTime()) return met;
+  }
+  return added;
 }
 
 export function daysSinceContact(person: Person, today = new Date()): number {

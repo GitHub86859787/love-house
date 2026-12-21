@@ -56,9 +56,14 @@ describe('computeDecay', () => {
     const p = person({ lastInteractionAt: today.getTime() - 16 * DAY, staleDaysOverride: 30 });
     expect(computeDecay(p, DEFAULT_SETTINGS, today).lost).toBe(0);
   });
-  it('零互动的人从认识日算', () => {
-    const p = person({ metOn: '2026-09-10' });
+  it('零互动的人：认识日比加进来晚就从认识日算', () => {
+    const p = person({ metOn: '2026-09-10', createdAt: new Date(2026, 0, 1).getTime() });
     expect(daysSinceContact(p, today)).toBe(6);
+    expect(computeDecay(p, DEFAULT_SETTINGS, today).lost).toBe(0);
+  });
+  it('零互动的人：认识多年也只从加进村子那天算', () => {
+    const p = person({ metOn: '2020-01-01', createdAt: today.getTime() - 3 * DAY });
+    expect(daysSinceContact(p, today)).toBe(3);
     expect(computeDecay(p, DEFAULT_SETTINGS, today).lost).toBe(0);
   });
 });
