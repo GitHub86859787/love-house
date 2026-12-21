@@ -261,6 +261,8 @@ export function baziOf(birth: Birth & { year: number }, hasHour: boolean): BaziI
   const solar = ts ? Solar.fromYmdHms(ts.year, ts.month, ts.day, ts.hour, ts.minute, 0) : birthToSolar(birth);
   const lunar = solar.getLunar();
   const ec = lunar.getEightChar();
+  // 子时按 23:00 换日：23 点以后出生，日柱算第二天（早子时、晚子时不再区分）
+  ec.setSect(1);
   const year = pillar(ec.getYear(), ec.getYearWuXing());
   const month = pillar(ec.getMonth(), ec.getMonthWuXing());
   const day = pillar(ec.getDay(), ec.getDayWuXing());

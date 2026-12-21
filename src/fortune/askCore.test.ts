@@ -36,10 +36,10 @@ describe('帮 TA 看看 · 提示词', () => {
   it('用户消息带日期、称呼、题目、时段、排盘；具体问题截到上限', () => {
     const today = new Date(2026, 11, 20);
     const long = '问'.repeat(QUESTION_MAX + 20);
-    const { user, chart } = buildAskPrompt({ name: '小美', birth: { year: 1998, month: 3, day: 12 }, topic: 'wealth', period: 'month', question: long }, today);
+    const { user, chart } = buildAskPrompt({ name: '小美', birth: { year: 1998, month: 3, day: 12 }, topic: 'career', period: 'month', question: long }, today);
     expect(user).toContain('2026年12月20日');
     expect(user).toContain('「小美」');
-    expect(user).toContain('「财运」');
+    expect(user).toContain('「事业」');
     expect(user).toContain('「这个月」');
     expect(user).toContain('星座：双鱼座');
     expect(user).toContain('问'.repeat(QUESTION_MAX));

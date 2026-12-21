@@ -17,10 +17,10 @@ export const ZHI_HIDE: Record<string, string[]> = {
   午: ['丁', '己'], 未: ['己', '丁', '乙'], 申: ['庚', '壬', '戊'], 酉: ['辛'], 戌: ['戊', '辛', '丁'], 亥: ['壬', '甲'],
 };
 
-const wxOfGan = (g: string) => GAN_WX[GAN.indexOf(g)];
+export const wxOfGan = (g: string) => GAN_WX[GAN.indexOf(g)];
 const yang = (g: string) => GAN.indexOf(g) % 2 === 0;
-const GEN: Record<WuXing, WuXing> = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
-const CTRL: Record<WuXing, WuXing> = { 木: '土', 土: '水', 水: '火', 火: '金', 金: '木' };
+export const GEN: Record<WuXing, WuXing> = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
+export const CTRL: Record<WuXing, WuXing> = { 木: '土', 土: '水', 水: '火', 火: '金', 金: '木' };
 
 /** 以日干看某天干的十神 */
 export function tenGod(dayGan: string, g: string): string {
@@ -39,15 +39,15 @@ export function yearGanZhi(y: number): string {
 }
 
 /* ------------------------------ 冲合刑害 ------------------------------ */
-const pairKey = (a: string, b: string) => [a, b].sort().join('');
-const CHONG = new Set(['子午', '丑未', '寅申', '卯酉', '辰戌', '巳亥'].map((x) => pairKey(x[0], x[1])));
-const HE6: Record<string, string> = Object.fromEntries([['子丑', '土'], ['寅亥', '木'], ['卯戌', '火'], ['辰酉', '金'], ['巳申', '水'], ['午未', '土']].map(([k, v]) => [pairKey(k[0], k[1]), v]));
-const HAI = new Set(['子未', '丑午', '寅巳', '卯辰', '申亥', '酉戌'].map((x) => pairKey(x[0], x[1])));
-const XING = new Set(['寅巳', '巳申', '申寅', '丑戌', '戌未', '未丑', '子卯'].map((x) => pairKey(x[0], x[1])));
+export const pairKey = (a: string, b: string) => [a, b].sort().join('');
+export const CHONG = new Set(['子午', '丑未', '寅申', '卯酉', '辰戌', '巳亥'].map((x) => pairKey(x[0], x[1])));
+export const HE6: Record<string, string> = Object.fromEntries([['子丑', '土'], ['寅亥', '木'], ['卯戌', '火'], ['辰酉', '金'], ['巳申', '水'], ['午未', '土']].map(([k, v]) => [pairKey(k[0], k[1]), v]));
+export const HAI = new Set(['子未', '丑午', '寅巳', '卯辰', '申亥', '酉戌'].map((x) => pairKey(x[0], x[1])));
+export const XING = new Set(['寅巳', '巳申', '申寅', '丑戌', '戌未', '未丑', '子卯'].map((x) => pairKey(x[0], x[1])));
 const ZI_XING = new Set(['辰', '午', '酉', '亥']);
-const SANHE: [string, WuXing][] = [['申子辰', '水'], ['亥卯未', '木'], ['寅午戌', '火'], ['巳酉丑', '金']];
-const GAN_HE: Record<string, string> = Object.fromEntries([['甲己', '土'], ['乙庚', '金'], ['丙辛', '水'], ['丁壬', '木'], ['戊癸', '火']].map(([k, v]) => [pairKey(k[0], k[1]), v]));
-const GAN_CHONG = new Set(['甲庚', '乙辛', '丙壬', '丁癸'].map((x) => pairKey(x[0], x[1])));
+export const SANHE: [string, WuXing][] = [['申子辰', '水'], ['亥卯未', '木'], ['寅午戌', '火'], ['巳酉丑', '金']];
+export const GAN_HE: Record<string, string> = Object.fromEntries([['甲己', '土'], ['乙庚', '金'], ['丙辛', '水'], ['丁壬', '木'], ['戊癸', '火']].map(([k, v]) => [pairKey(k[0], k[1]), v]));
+export const GAN_CHONG = new Set(['甲庚', '乙辛', '丙壬', '丁癸'].map((x) => pairKey(x[0], x[1])));
 
 /** 两个地支之间的关系（可能不止一种） */
 export function zhiRelations(a: string, b: string): string[] {
@@ -467,12 +467,12 @@ export function fixDeep<T>(v: T): T {
 /* ------------------------------ 专项看点：每个题目看盘里哪几样 ------------------------------ */
 export type FocusTopic = 'wealth' | 'love' | 'career' | 'health' | 'people' | 'study' | 'family' | 'overall';
 
-const KU: Record<WuXing, string[]> = { 金: ['丑'], 木: ['未'], 水: ['辰'], 火: ['戌'], 土: ['辰', '戌'] };
+export const KU: Record<WuXing, string[]> = { 金: ['丑'], 木: ['未'], 水: ['辰'], 火: ['戌'], 土: ['辰', '戌'] };
 /** 咸池桃花：按年支或日支的三合局 */
 const TAOHUA: Record<string, string> = { 申: '酉', 子: '酉', 辰: '酉', 寅: '卯', 午: '卯', 戌: '卯', 巳: '午', 酉: '午', 丑: '午', 亥: '子', 卯: '子', 未: '子' };
 
 /** 十神分组 */
-const GROUP: Record<string, string[]> = {
+export const GROUP: Record<string, string[]> = {
   财: ['正财', '偏财'],
   官杀: ['正官', '七杀'],
   印: ['正印', '偏印'],

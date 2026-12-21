@@ -77,7 +77,7 @@ describe('一生详批的提示词', () => {
   });
 
   it('看今年也把大运带上，流年放在大运底下看', () => {
-    const { user } = buildAskPrompt({ name: 'x', birth, topic: 'wealth', period: 'year', gender: 'male' }, today);
+    const { user } = buildAskPrompt({ name: 'x', birth, topic: 'career', period: 'year', gender: 'male' }, today);
     expect(user).toContain('大运（顺排');
     expect(user).toContain('流年流月要放在现在这步大运底下看');
   });

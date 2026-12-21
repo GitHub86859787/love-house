@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { createClient, loadZodFormat, maxOutputOf, type AiModelId } from '@/ai/client';
 import { fixDeep } from './baziData';
 import { buildAskPrompt, type AskInput, type AskResult } from './askCore';
+import { applyWealthOverrides, checkWealth, type SectionIssue } from './wealthCheck';
+import type { WealthPromptOut } from './wealthPrompt';
 
 export const AskSchema = z.object({
   sign: z.string(),
@@ -24,7 +26,7 @@ export async function askFortune(input: AskInput, model: AiModelId, signal?: Abo
   const client = await createClient();
   if (!client) throw new Error('no api key');
   const zodOutputFormat = await loadZodFormat();
-  const { system, user } = buildAskPrompt(input);
+  const { system, user, wealth } = buildAskPrompt(input);
   const stream = client.messages.stream(
     {
       model,
@@ -46,6 +48,55 @@ export async function askFortune(input: AskInput, model: AiModelId, signal?: Abo
   const full = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
   // 写完校对：年份和干支对不上的地方按流年表改对
   const r = fixDeep(AskSchema.parse(JSON.parse(full)));
+  if (wealth) return finishWealth(r, wealth, system, user, client, model, signal);
   const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n || 3)));
   return { ...r, overallStars: clamp(r.overallStars), ratings: r.ratings.map((x) => ({ ...x, stars: clamp(x.stars) })), timeline: r.timeline.map((x) => ({ ...x, stars: clamp(x.stars) })) };
+}
+
+const RepairSchema = z.object({ sections: z.array(z.object({ index: z.number(), body: z.string() })) });
+
+/** 财运：代码的值盖上去；校验不过的小节只重写那几节，最多一轮 */
+async function finishWealth(r0: AskResult, w: WealthPromptOut, system: string, user: string, client: NonNullable<Awaited<ReturnType<typeof createClient>>>, model: AiModelId, signal?: AbortSignal): Promise<AskResult> {
+  let r = applyWealthOverrides(r0, w);
+  const issues = checkWealth(r, w);
+  if (!issues.length) return r;
+  try {
+    const fixed = await repairSections(r, issues, system, user, client, model, signal);
+    const sections = r.sections.map((s, i) => {
+      const f = fixed.find((x) => x.index === i);
+      return f?.body ? { ...s, body: f.body } : s;
+    });
+    r = fixDeep({ ...r, sections });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    // 重写失败就用原文，星级等已经由代码盖过
+  }
+  return r;
+}
+
+async function repairSections(r: AskResult, issues: SectionIssue[], system: string, user: string, client: NonNullable<Awaited<ReturnType<typeof createClient>>>, model: AiModelId, signal?: AbortSignal) {
+  const zodOutputFormat = await loadZodFormat();
+  const ask = [
+    '下面几节写得不合规矩，按问题逐条改好，只重写这几节，其它不动。规矩和结论卡见前面的说明。',
+    ...issues.map((x) => `\n第 ${x.index} 节「${x.title}」\n问题：${x.problems.join('；')}\n原文：${r.sections[x.index]?.body ?? ''}`),
+    '\n返回 sections：每节一条，index 用上面给的节号，body 是改好的全文。',
+  ].join('\n');
+  const stream = client.messages.stream(
+    {
+      model,
+      max_tokens: 32000,
+      system,
+      messages: [
+        { role: 'user', content: user },
+        { role: 'assistant', content: '好的，我先写了一版。' },
+        { role: 'user', content: ask },
+      ],
+      output_config: { format: zodOutputFormat(RepairSchema) },
+    },
+    { signal },
+  );
+  const msg = await stream.finalMessage();
+  if (msg.stop_reason !== 'end_turn') throw new Error('repair failed');
+  const full = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+  return RepairSchema.parse(JSON.parse(full)).sections;
 }

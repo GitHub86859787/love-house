@@ -7,6 +7,7 @@ import type { Birth } from '@/db/types';
 import { buildChart, chartToText, type Chart } from './chart';
 import { daYunOf, daYunToText, type DaYunInfo, type Gender } from './dayun';
 import { baziDetailText, topicFocusText } from './baziData';
+import { buildWealthPrompt, type WealthPromptOut } from './wealthPrompt';
 
 export type AskTopic = 'wealth' | 'love' | 'career' | 'health' | 'people' | 'study' | 'family' | 'overall';
 export type AskPeriod = 'life' | 'year' | 'month' | 'week';
@@ -220,9 +221,14 @@ function lifeInstructions(aspects: string[], dy: DaYunInfo, topic: AskTopic): st
   ];
 }
 
-export function buildAskPrompt(input: AskInput, today = new Date()): { system: string; user: string; chart: Chart; dayun: DaYunInfo | null } {
+export function buildAskPrompt(input: AskInput, today = new Date()): { system: string; user: string; chart: Chart; dayun: DaYunInfo | null; wealth?: WealthPromptOut } {
   const chart = buildChart(input.birth, today);
   const dayun = daYunOf(input.birth, input.gender, today);
+  // 财运：判断全在代码里做完，模型只拿结论卡写字
+  if (input.topic === 'wealth' && chart.bazi) {
+    const w = buildWealthPrompt({ name: input.name, self: input.self, question: input.question, period: input.period, bazi: chart.bazi, dayun, birthYear: input.birth.year, today });
+    return { system: w.system, user: w.user, chart, dayun, wealth: w };
+  }
   const q = input.question?.trim().slice(0, QUESTION_MAX);
   const t = topicDef(input.topic);
   const p = ASK_PERIODS.find((x) => x.key === input.period) ?? ASK_PERIODS[1];

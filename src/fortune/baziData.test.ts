@@ -64,7 +64,7 @@ describe('命盘细节表', () => {
     expect(lines.length).toBeGreaterThan(60);
   });
   it('求签提示词带上命盘细节和新规矩', () => {
-    const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
+    const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'career', period: 'life', gender: 'female' }, today);
     expect(user).toContain('命盘细节（程序已算好');
     expect(system).toMatch(/冲合刑害只说表里标出来的/);
     expect(system).toMatch(/不说放在谁身上都成立的话/);
@@ -108,9 +108,8 @@ describe('专项看点', () => {
     expect(t).toContain('咸池桃花');
     expect(t).not.toContain('财库');
   });
-  it('看一生·财运：开头两节是讲财的，不是泛泛的命局和性格；并要求只谈这一题', () => {
-    const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
-    expect(user).toContain('「财富格局：财的结构与强弱」');
+  it('看一生·事业：开头两节是讲事业的，并要求只谈这一题', () => {
+    const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'career', period: 'life', gender: 'female' }, today);
     expect(user).not.toContain('「性情底色与一生的主线」');
     expect(user).toContain('这一题的专项看点');
     expect(system).toMatch(/只谈这一题/);
@@ -130,8 +129,8 @@ describe('财富层次', () => {
     expect(t).toMatch(/每年财运（/);
     const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
     expect(user).toContain('「财富格局：财的结构与强弱」');
-    expect(user).toContain('不说「小富」「中富」这类档次');
-    expect(system).toMatch(/summary 里要点明财的结构/);
+    expect(system).toContain('不写「小富」「中富」「大富」');
+    expect(system).toMatch(/summary[^\n]*点明财的结构/);
   });
 });
 
@@ -210,9 +209,8 @@ describe('喜用神', () => {
     expect(r.stars).toBeGreaterThanOrEqual(3);
   });
   it('命盘细节里写明喜用神，大运和流年标顺逆', () => {
-    const { user } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
+    const { user } = buildAskPrompt({ name: 'baby', birth, topic: 'career', period: 'life', gender: 'female' }, today);
     expect(user).toContain('喜用神（程序按');
     expect(user).toMatch(/对这张盘(大顺|顺|平|逆|大逆)/);
-    expect(user).toMatch(/财运参考 \d 星/);
   });
 });
