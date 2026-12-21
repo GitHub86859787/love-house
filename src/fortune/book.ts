@@ -119,7 +119,7 @@ async function requestJson<T>(system: string, user: string, schema: z.ZodType<T>
   });
   const msg = await stream.finalMessage();
   if (msg.stop_reason === 'refusal') throw new Error('refusal');
-  if (msg.stop_reason === 'max_tokens') throw new Error('输出超过了模型上限，被截断了');
+  if (msg.stop_reason === 'max_tokens') throw new Error('写得太长被截断了，再试一次');
   const full = msg.content.filter((b) => b.type === 'text').map((b) => (b.type === 'text' ? b.text : '')).join('');
   return schema.parse(JSON.parse(full));
 }

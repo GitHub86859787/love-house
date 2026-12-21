@@ -30,7 +30,7 @@ export function PreferenceChip({ pref, onClick }: Props) {
     <span {...lp} style={{ display: 'inline-flex', touchAction: 'pan-y' }}>
       <Chip onClick={onClick}>
         {pref.name}
-        {pref.source === 'ai' && <span style={{ color: 'var(--ink-soft)', fontSize: 10 }}>AI</span>}
+        {pref.source === 'ai' && <span style={{ color: 'var(--ink-soft)', fontSize: 10 }}>整理</span>}
       </Chip>
     </span>
   );

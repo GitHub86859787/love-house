@@ -62,7 +62,7 @@ export function SummaryPanel({ person }: { person: Person }) {
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 4 }}>
-          <span style={{ flex: 1, fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>让 AI 根据你记的资料写一段"你眼中的 TA"。</span>
+          <span style={{ flex: 1, fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>根据你记的资料写一段"你眼中的 TA"。</span>
           <Button size="small" variant="primary" disabled={busy} onClick={run}>
             {busy ? '生成中…' : '生成'}
           </Button>

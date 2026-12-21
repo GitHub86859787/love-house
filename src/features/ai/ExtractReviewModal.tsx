@@ -65,8 +65,8 @@ export function ExtractReviewModal({ person, result, noteIds, onClose }: Props) 
   };
 
   return (
-    <Modal open title="AI 整理出的候选" onClose={onClose}>
-      <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>勾选的才会写入，AI 不会直接改你的数据。</p>
+    <Modal open title="整理出的候选" onClose={onClose}>
+      <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>勾选的才会写入，不会直接改你的数据。</p>
       {empty && <p style={{ fontSize: 'var(--fs-sm)' }}>这几条笔记里没提取出新的东西。</p>}
       {result.preferences.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

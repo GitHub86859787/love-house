@@ -178,7 +178,7 @@ export function AskPage() {
 
       {!ai.available && (
         <Inset>
-          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>我这儿的灯还没点上呢。去设置里打开 AI 助手、填上 Key，才能求签。</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>我这儿的灯还没点上呢。去设置里打开高级功能、填上密钥，才能求签。</div>
           <Button size="small" variant="ghost" style={{ marginTop: 8 }} onClick={() => nav('/settings')}>
             去设置
           </Button>

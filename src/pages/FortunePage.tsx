@@ -118,7 +118,7 @@ export function FortunePage() {
 
       {!ai.available && (
         <Inset>
-          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>我这儿的灯还没点上呢。去设置里打开 AI 助手、填上 Key，才能写新的章节。已经写好的命书随时能翻。</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>我这儿的灯还没点上呢。去设置里打开高级功能、填上密钥，才能写新的章节。已经写好的命书随时能翻。</div>
         </Inset>
       )}
 

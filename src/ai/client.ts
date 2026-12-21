@@ -83,15 +83,15 @@ export function friendlyError(err: unknown): string {
   const status = e && typeof e.status === 'number' ? e.status : undefined;
   const name = e?.name ?? '';
   const msg = e?.message ?? '';
-  if (status === 401 || name === 'AuthenticationError') return 'API Key 不对或已失效，去设置里检查一下';
-  if (status === 403 || name === 'PermissionDeniedError') return '这个 Key 没有权限调用该模型';
+  if (status === 401 || name === 'AuthenticationError') return '密钥不对或已失效，去设置里检查一下';
+  if (status === 403 || name === 'PermissionDeniedError') return '这个密钥用不了这项功能';
   if (status === 429 || name === 'RateLimitError') return '请求太频繁了，歇一会儿再试';
   if (status === 400 || name === 'BadRequestError') return `请求被拒绝：${msg.slice(0, 80)}`;
   if (name === 'APIConnectionError' || name === 'APIConnectionTimeoutError') return '连不上服务器，检查一下网络';
   if (status !== undefined) return `服务出了点问题（${status}），稍后再试`;
-  if (err instanceof Error && /refusal/.test(msg)) return 'AI 拒绝了这次请求，换个说法再试';
-  if (err instanceof Error && /parse|schema|JSON|Unexpected/i.test(msg)) return 'AI 返回的格式不对，再试一次';
-  if (err instanceof Error && /no api key/.test(msg)) return '先去设置里填上 API Key';
+  if (err instanceof Error && /refusal/.test(msg)) return '婆婆这回不肯说，换个问法再试';
+  if (err instanceof Error && /parse|schema|JSON|Unexpected/i.test(msg)) return '这次没写好，再试一次';
+  if (err instanceof Error && /no api key/.test(msg)) return '先去设置里填上密钥';
   if (err instanceof Error && msg) return msg.slice(0, 80);
   return '出了点问题，再试一次';
 }

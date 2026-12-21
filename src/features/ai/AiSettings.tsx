@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { updateSettings, useSettings } from '@/db/settings';
 import { DEFAULT_MODEL, createClient, friendlyError, getApiKey, setApiKey } from '@/ai/client';
-import { Panel, Inset } from '@/ui/Panel';
+import { Panel } from '@/ui/Panel';
 import { Button } from '@/ui/Button';
 import { Field, Input } from '@/ui/Field';
 import { useToast } from '@/ui/Toast';
@@ -16,7 +16,7 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
   const saveKey = () => {
     setApiKey(key);
     window.dispatchEvent(new Event('renqing:apikey'));
-    toast(key.trim() ? 'Key 已保存在本机' : 'Key 已清除');
+    toast(key.trim() ? '密钥已保存' : '密钥已清除');
   };
 
   const test = async () => {
@@ -26,12 +26,12 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
     try {
       const client = await createClient();
       if (!client) {
-        toast('先填 Key', 'error');
+        toast('先填密钥', 'error');
         return;
       }
       const r = await client.messages.create({ model: DEFAULT_MODEL, max_tokens: 32, messages: [{ role: 'user', content: '回复"你好"两个字' }] });
       const text = r.content.find((b) => b.type === 'text');
-      toast(`连上了：${text && text.type === 'text' ? text.text.slice(0, 20) : 'OK'}`);
+      toast(text ? '连上了，可以用了' : '连上了');
     } catch (e) {
       toast(friendlyError(e), 'error');
     } finally {
@@ -40,13 +40,13 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
   };
 
   return (
-    <Panel title="AI 助手">
-      <Toggle label="启用 AI 功能" hint="笔记整理、人物摘要、星婆婆写命书。关闭后 App 完全可用" checked={settings.aiEnabled} onChange={(v) => updateSettings({ aiEnabled: v })} />
+    <Panel title="高级功能">
+      <Toggle label="启用高级功能" hint="笔记整理、人物摘要、星婆婆的命书和求签。关掉也不影响其它功能" checked={settings.aiEnabled} onChange={(v) => updateSettings({ aiEnabled: v })} />
       {settings.aiEnabled && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Field label="Anthropic API Key" hint="只保存在这台设备的浏览器里，只在你点按钮时发给 Anthropic，不经过任何中间服务器">
+          <Field label="密钥" hint="只保存在这台设备上">
             <div style={{ display: 'flex', gap: 8 }}>
-              <Input type={show ? 'text' : 'password'} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="off" />
+              <Input type={show ? 'text' : 'password'} value={key} onChange={(e) => setKey(e.target.value)} placeholder="粘贴密钥" autoComplete="off" />
               <Button variant="ghost" size="small" onClick={() => setShow((v) => !v)}>
                 {show ? '隐藏' : '显示'}
               </Button>
@@ -54,17 +54,12 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
           </Field>
           <div style={{ display: 'flex', gap: 8 }}>
             <Button block variant="primary" onClick={saveKey}>
-              保存 Key
+              保存密钥
             </Button>
             <Button block variant="ghost" disabled={testing} onClick={test}>
               {testing ? '测试中…' : '测试连接'}
             </Button>
           </div>
-          <Inset>
-            <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>
-              AI 只做三件事：把笔记整理成喜好 / 性格 / 雷区候选（你逐条勾选后才写入）、生成「你眼中的 TA」摘要、星婆婆写命书。不做礼物或话题推荐。
-            </p>
-          </Inset>
         </div>
       )}
     </Panel>

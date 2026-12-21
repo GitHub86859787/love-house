@@ -133,7 +133,7 @@ export function DataPanel() {
             </Button>
           </div>
         </Inset>
-        <p style={{ fontSize: 10, color: 'var(--ink-soft)' }}>备份不含 API Key。导入会整体覆盖现有数据，导入前会先自动导出一份当前数据。</p>
+        <p style={{ fontSize: 10, color: 'var(--ink-soft)' }}>备份不含密钥。导入会整体覆盖现有数据，导入前会先自动导出一份当前数据。</p>
         <Button variant="danger" block iconName="trash" onClick={() => setConfirmClear(true)}>
           清空全部数据
         </Button>

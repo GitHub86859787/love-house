@@ -85,7 +85,7 @@ export function BookTab({ person }: { person: Person }) {
 
   const generate = (key: ChapterKey, mode: GenerateMode = 'new') => {
     if (!ai.available) {
-      toast('先去设置里打开 AI 助手、填上 Key', 'error');
+      toast('先去设置里打开高级功能、填上密钥', 'error');
       return;
     }
     if (jobOf(key)) return;

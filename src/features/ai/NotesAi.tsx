@@ -42,7 +42,7 @@ export function useNotesAi(person: Person) {
     if (note.aiProcessedAt) return <span style={{ fontSize: 10, color: 'var(--grass-dark)' }}>✓ 已整理</span>;
     return (
       <Button size="small" variant="ghost" disabled={busy !== null} onClick={() => run([note])}>
-        {busy === note.id ? '整理中…' : '让 AI 整理'}
+        {busy === note.id ? '整理中…' : '帮我整理'}
       </Button>
     );
   };
