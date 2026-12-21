@@ -132,3 +132,25 @@ describe('财富层次', () => {
     expect(system).toMatch(/summary 里要点明这辈子的财富层次/);
   });
 });
+
+describe('财富参考档', () => {
+  it('不同的盘落在不同的档，不会全挤在小富', async () => {
+    const { wealthTierScore } = await import('./baziData');
+    const charts = [
+      { year: '丁丑', month: '庚戌', day: '丙申', hour: '戊子' },
+      { year: '甲寅', month: '丙寅', day: '甲寅', hour: '丙寅' }, // 木旺无财
+      { year: '戊辰', month: '丙辰', day: '甲寅', hour: '戊辰' }, // 财多有根
+      { year: '庚申', month: '甲申', day: '甲申', hour: '庚午' }, // 官杀重身弱
+      { year: '癸亥', month: '乙卯', day: '丙午', hour: '辛卯' },
+    ];
+    const tiers = charts.map((c) => wealthTierScore(baziFromManual(c), null).tier);
+    expect(new Set(tiers).size).toBeGreaterThanOrEqual(3);
+    expect(wealthTierScore(baziFromManual(charts[1]), null).tier).toBe('温饱');
+  });
+  it('提示词不再用「小富偏上」当例子，并要求以参考档为准', () => {
+    const { user } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
+    expect(user).not.toContain('小富偏上');
+    expect(user).toContain('以「程序参考档」为准');
+    expect(user).toMatch(/程序参考档：(温饱|小康|小富|中富|大富)/);
+  });
+});

@@ -93,6 +93,13 @@ const BY_RELATION: Partial<Record<RelationType, MilestoneText>> = {
     8: { title: '知心', description: 'TA 愿意和你聊心事了。笔记里多了一栏：TA 最近在烦什么、在期待什么。' },
     10: { title: '挚友', description: '满心！你想深交的人，真成了挚友，人物卡变成金边。' },
   },
+  classmate: {
+    2: { title: '同窗', description: '你们又联系上了，不只是群里点个赞。记下 TA 的生日吧。星婆婆说，她现在可以帮你看看你们俩。' },
+    4: { title: '叙旧', description: '聊着聊着又回到了从前。记下 TA 现在最爱的东西，和不想被提起的事。' },
+    6: { title: '常聚', description: '不只是同学聚会才见。约 TA 一起做件 TA 喜欢的事吧。' },
+    8: { title: '交心', description: 'TA 愿意跟你说现在的心事了。笔记里多了一栏：TA 最近在烦什么、在期待什么。' },
+    10: { title: '同窗知己', description: '满心！一起长大的那份交情，到现在还在，人物卡变成金边。' },
+  },
   other: {
     2: { title: '相识', description: '你们算是相识了。记下 TA 的生日吧。星婆婆说，她现在可以帮你看看你们俩。' },
     4: { title: '相熟', description: '彼此熟起来了。记下 TA 喜欢的东西，和不能碰的雷区。' },
@@ -116,6 +123,7 @@ export function fullHeartTitle(relation: RelationType): string {
     case 'colleague': return '最佳搭档';
     case 'new': return '老友';
     case 'other': return '至交';
+    case 'classmate': return '同窗知己';
     default: return '挚友殿堂';
   }
 }

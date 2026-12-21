@@ -26,3 +26,13 @@ describe('里程碑按关系换说法', () => {
     expect(fullHeartTitle('friend')).toBe('挚友殿堂');
   });
 });
+
+describe('同学', () => {
+  it('有同学这个关系，里程碑和满心称号都有', async () => {
+    const { RELATIONS, RELATION_ORDER } = await import('./relations');
+    expect(RELATIONS.classmate.label).toBe('同学');
+    expect(RELATION_ORDER).toContain('classmate');
+    expect(milestoneFor(MILESTONES[0], 'classmate').title).toBe('同窗');
+    expect(fullHeartTitle('classmate')).toBe('同窗知己');
+  });
+});

@@ -17,7 +17,7 @@ export interface AreaConfig {
 export const AREAS: AreaConfig[] = [
   { id: 'home', label: '我的家', relations: [], order: 0 },
   { id: 'family', label: '家人区', relations: ['family'], order: 1 },
-  { id: 'plaza', label: '朋友广场', relations: ['friend', 'deepen'], order: 2 },
+  { id: 'plaza', label: '朋友广场', relations: ['friend', 'classmate', 'deepen'], order: 2 },
   { id: 'workshop', label: '同事工坊', relations: ['colleague'], order: 3 },
   { id: 'lakeside', label: '湖边小屋', relations: ['romance'], order: 4 },
   { id: 'inn', label: '村口旅店', relations: ['new', 'other'], order: 5 },
