@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { RELATIONS, type RelationType } from '@/config/relations';
+import { DEFAULT_FORTUNE_MODEL, DEFAULT_MODEL, normalizeModel } from '@/ai/client';
 
 export interface Settings {
   /** 每周送礼上限规则 */
@@ -33,6 +34,8 @@ export interface Settings {
   lastDecayRunDate?: string;
   /** 村里每栋门口的区域名牌：不设时新用户前 7 天常显，之后自动收起 */
   areaSigns?: boolean;
+  /** 命书模型已从旧默认 Opus 换成省钱的默认（只换一次，之后尊重用户自己的选择） */
+  fortuneModelCheap?: boolean;
 }
 
 /** 区域名牌现在要不要显示 */
@@ -52,8 +55,8 @@ export const DEFAULT_SETTINGS: Settings = {
   benmingnianReminder: true,
   disabledHolidays: [],
   aiEnabled: false,
-  aiModel: 'claude-sonnet-5',
-  fortuneModel: 'claude-opus-5',
+  aiModel: DEFAULT_MODEL,
+  fortuneModel: DEFAULT_FORTUNE_MODEL,
 };
 
 const KEY = 'app';
@@ -61,7 +64,15 @@ const KEY = 'app';
 export async function getSettings(): Promise<Settings> {
   const rec = await db.settings.get(KEY);
   const stored = (rec?.value as Partial<Settings> | undefined) ?? {};
-  return { ...DEFAULT_SETTINGS, ...stored, graceDays: { ...DEFAULT_SETTINGS.graceDays, ...(stored.graceDays ?? {}) } };
+  const merged: Settings = { ...DEFAULT_SETTINGS, ...stored, graceDays: { ...DEFAULT_SETTINGS.graceDays, ...(stored.graceDays ?? {}) } };
+  return migrateModels(merged);
+}
+
+/** 旧版默认存下的 Opus 5 太贵：换成默认模型一次；旧模型 id 换成新的 */
+export function migrateModels(s: Settings): Settings {
+  let fortuneModel = s.fortuneModel;
+  if (!s.fortuneModelCheap && fortuneModel === 'claude-opus-5') fortuneModel = DEFAULT_FORTUNE_MODEL;
+  return { ...s, aiModel: normalizeModel(s.aiModel, DEFAULT_MODEL), fortuneModel: normalizeModel(fortuneModel, DEFAULT_FORTUNE_MODEL), fortuneModelCheap: true };
 }
 
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {

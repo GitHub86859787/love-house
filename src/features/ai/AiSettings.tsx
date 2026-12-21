@@ -60,7 +60,7 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
               {testing ? '测试中…' : '测试连接'}
             </Button>
           </div>
-          <Field label="笔记提取 / 摘要用的模型" hint="默认 Sonnet 5，量大、便宜、够用">
+          <Field label="笔记提取 / 摘要用的模型" hint="默认 Sonnet 5.5，便宜、够用">
             <Select value={settings.aiModel} onChange={(e) => updateSettings({ aiModel: e.target.value })}>
               {AI_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -69,7 +69,7 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
               ))}
             </Select>
           </Field>
-          <Field label="命书 / 合盘用的模型" hint="默认 Opus 5，写得更细">
+          <Field label="命书 / 合盘用的模型" hint="默认 Sonnet 5.5。Opus 5 写得更细，但一篇要贵两三倍；Haiku 5.5 最省钱">
             <Select value={settings.fortuneModel || DEFAULT_FORTUNE_MODEL} onChange={(e) => updateSettings({ fortuneModel: e.target.value })}>
               {AI_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
