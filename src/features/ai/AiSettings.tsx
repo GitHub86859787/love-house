@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { updateSettings, useSettings } from '@/db/settings';
-import { AI_MODELS, DEFAULT_FORTUNE_MODEL, createClient, friendlyError, getApiKey, setApiKey } from '@/ai/client';
+import { DEFAULT_MODEL, createClient, friendlyError, getApiKey, setApiKey } from '@/ai/client';
 import { Panel, Inset } from '@/ui/Panel';
 import { Button } from '@/ui/Button';
-import { Field, Input, Select } from '@/ui/Field';
+import { Field, Input } from '@/ui/Field';
 import { useToast } from '@/ui/Toast';
 
 export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) => React.ReactElement }) {
@@ -29,7 +29,7 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
         toast('先填 Key', 'error');
         return;
       }
-      const r = await client.messages.create({ model: settings.aiModel, max_tokens: 32, messages: [{ role: 'user', content: '回复"你好"两个字' }] });
+      const r = await client.messages.create({ model: DEFAULT_MODEL, max_tokens: 32, messages: [{ role: 'user', content: '回复"你好"两个字' }] });
       const text = r.content.find((b) => b.type === 'text');
       toast(`连上了：${text && text.type === 'text' ? text.text.slice(0, 20) : 'OK'}`);
     } catch (e) {
@@ -60,24 +60,6 @@ export function AiSettings({ Toggle }: { Toggle: (p: { label: string; hint?: str
               {testing ? '测试中…' : '测试连接'}
             </Button>
           </div>
-          <Field label="笔记提取 / 摘要用的模型" hint="默认 Sonnet 5.5，便宜、够用">
-            <Select value={settings.aiModel} onChange={(e) => updateSettings({ aiModel: e.target.value })}>
-              {AI_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="命书 / 合盘用的模型" hint="默认 Sonnet 5.5；Haiku 5.5 更省钱，写得浅一些">
-            <Select value={settings.fortuneModel || DEFAULT_FORTUNE_MODEL} onChange={(e) => updateSettings({ fortuneModel: e.target.value })}>
-              {AI_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
           <Inset>
             <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>
               AI 只做三件事：把笔记整理成喜好 / 性格 / 雷区候选（你逐条勾选后才写入）、生成「你眼中的 TA」摘要、星婆婆写命书。不做礼物或话题推荐。
