@@ -11,17 +11,16 @@ const KEY_STORAGE = 'renqing.apiKey';
 export const AI_MODELS = [
   { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5（推荐，性价比高）', maxOutput: 128000 },
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5（最便宜）', maxOutput: 128000 },
-  { id: 'claude-opus-5', label: 'Opus 5（写得最细，也最贵）', maxOutput: 128000 },
 ] as const;
 
 export type AiModelId = (typeof AI_MODELS)[number]['id'];
 /** 笔记提取 / 摘要默认 */
 export const DEFAULT_MODEL: AiModelId = 'claude-sonnet-5-5';
-/** 命书 / 合盘默认 */
+/** 命书 / 合盘默认（Opus 太贵，已下掉） */
 export const DEFAULT_FORTUNE_MODEL: AiModelId = 'claude-sonnet-5-5';
 
 /** 下架的旧模型 id 换成同档的新模型 */
-const RETIRED: Record<string, AiModelId> = { 'claude-sonnet-5': 'claude-sonnet-5-5', 'claude-haiku-4-5': 'claude-haiku-5-5' };
+const RETIRED: Record<string, AiModelId> = { 'claude-sonnet-5': 'claude-sonnet-5-5', 'claude-haiku-4-5': 'claude-haiku-5-5', 'claude-opus-5': 'claude-sonnet-5-5' };
 export function normalizeModel(id: string | undefined, fallback: AiModelId): AiModelId {
   if (!id) return fallback;
   if (RETIRED[id]) return RETIRED[id];

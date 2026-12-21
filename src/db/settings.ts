@@ -34,8 +34,6 @@ export interface Settings {
   lastDecayRunDate?: string;
   /** 村里每栋门口的区域名牌：不设时新用户前 7 天常显，之后自动收起 */
   areaSigns?: boolean;
-  /** 命书模型已从旧默认 Opus 换成省钱的默认（只换一次，之后尊重用户自己的选择） */
-  fortuneModelCheap?: boolean;
 }
 
 /** 区域名牌现在要不要显示 */
@@ -68,11 +66,9 @@ export async function getSettings(): Promise<Settings> {
   return migrateModels(merged);
 }
 
-/** 旧版默认存下的 Opus 5 太贵：换成默认模型一次；旧模型 id 换成新的 */
+/** 下架的模型（含 Opus）换成现有的 */
 export function migrateModels(s: Settings): Settings {
-  let fortuneModel = s.fortuneModel;
-  if (!s.fortuneModelCheap && fortuneModel === 'claude-opus-5') fortuneModel = DEFAULT_FORTUNE_MODEL;
-  return { ...s, aiModel: normalizeModel(s.aiModel, DEFAULT_MODEL), fortuneModel: normalizeModel(fortuneModel, DEFAULT_FORTUNE_MODEL), fortuneModelCheap: true };
+  return { ...s, aiModel: normalizeModel(s.aiModel, DEFAULT_MODEL), fortuneModel: normalizeModel(s.fortuneModel, DEFAULT_FORTUNE_MODEL) };
 }
 
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {
