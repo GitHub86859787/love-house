@@ -180,6 +180,190 @@ export function patternFlags(b: BaziInfo): PatternFlags {
   return { cong, tiaohou, caiDamage: [...new Set(caiDamage)] };
 }
 
+/* ------------------------------ 喜用神：调候 → 从格 → 扶抑 → 通关，程序定死 ------------------------------ */
+export interface YongShen {
+  /** 主要取法 */
+  method: string;
+  /** 日主状态 */
+  state: '身弱' | '偏弱' | '中和' | '偏强' | '身强' | '从弱' | '专旺';
+  /** 用神（最要紧的，按先后） */
+  yong: WuXing[];
+  /** 喜神（辅助的） */
+  xi: WuXing[];
+  /** 忌神（按害处大小） */
+  ji: WuXing[];
+  reasons: string[];
+  /** 财星在这张盘里是喜是忌 */
+  caiRole: '喜' | '忌' | '闲';
+  /** 喜忌不明显时为 true */
+  lowConfidence: boolean;
+}
+
+const WX5: WuXing[] = ['木', '火', '土', '金', '水'];
+
+export function yongShen(b: BaziInfo): YongShen {
+  const dm = wxOfGan(b.day.gan);
+  const st = strengthOf(b);
+  const pf = patternFlags(b);
+  const pct = st.percent;
+  const yin = WX5.find((k) => GEN[k] === dm)!;
+  const shi = GEN[dm];
+  const cai = CTRL[dm];
+  const guan = WX5.find((k) => CTRL[k] === dm)!;
+  const name: Record<WuXing, string> = { [dm]: '比劫', [yin]: '印', [shi]: '食伤', [cai]: '财', [guan]: '官杀' } as Record<WuXing, string>;
+  const tag = (w: WuXing) => `${w}（${name[w]}）`;
+  const reasons: string[] = [];
+  let yong: WuXing[] = [];
+  let xi: WuXing[] = [];
+  let ji: WuXing[] = [];
+  let state: YongShen['state'];
+  let method = '扶抑';
+  let lowConfidence = false;
+  const sup = st.supportPct;
+
+  if (pf.cong?.startsWith('专旺')) {
+    state = '专旺';
+    method = '专旺格';
+    yong = [dm];
+    xi = [yin, shi];
+    ji = [guan, cai];
+    reasons.push(`生扶日主约 ${sup}%，一气独旺，顺其旺势：喜比劫、印，食伤泄秀也好；最忌官杀来逆、财星耗身`);
+  } else if (pf.cong) {
+    state = '从弱';
+    const kind = pf.cong.slice(0, 2);
+    method = `${kind}格`;
+    if (kind === '从财') { yong = [cai]; xi = [shi, guan]; ji = [dm, yin]; }
+    else if (kind === '从杀') { yong = [guan]; xi = [cai]; ji = [shi, dm, yin]; }
+    else { yong = [shi]; xi = [cai]; ji = [yin, guan, dm]; }
+    reasons.push(`日主生扶只有约 ${sup}%、地支无根，弃命相从：顺着最旺的${tag(yong[0])}走，最忌比劫、印来扶起日主（扶起来反而和大势作对）`);
+  } else {
+    // 旺衰不只看五行占比：得令、通根要另算（得令 +8、不得令 -5；每处地支通根 +3，最多 +9；完全无根 -5）
+    const roots = st.deDi.length;
+    const eff = Math.round(sup + (st.deLing ? 8 : -5) + Math.min(roots, 3) * 3 - (roots === 0 ? 5 : 0));
+    state = eff < 32 ? '身弱' : eff < 40 ? '偏弱' : eff <= 50 ? '中和' : eff <= 60 ? '偏强' : '身强';
+    const weakSide = eff < 45;
+    reasons.push(`五行占比里生扶日主约 ${sup}%，${st.deLing ? '得令' : '不得令'}，地支通根 ${roots} 处，合起来看${state}`);
+    if (state === '中和') {
+      lowConfidence = true;
+      reasons.push(`接近中和，喜忌没有身强身弱那么分明；按${weakSide ? '略弱' : '略强'}取，好坏的落差也小一些`);
+    }
+    if (weakSide) {
+      const enemies = [cai, guan, shi].sort((a, c) => pct[c] - pct[a]);
+      const top = enemies[0];
+      if (top === guan) { yong = [yin]; xi = [dm]; reasons.push(`身${state === '身弱' ? '弱' : '偏弱'}而官杀最重（${pct[guan]}%），杀重用印化杀生身：用${tag(yin)}，比劫为辅`); }
+      else if (top === cai) { yong = [dm]; xi = [yin]; reasons.push(`身${state === '身弱' ? '弱' : '偏弱'}而财最重（${pct[cai]}%），财多身弱用比劫帮身担财：用${tag(dm)}，印为辅（印遇财易被坏，所以先比劫）`); }
+      else { yong = [yin]; xi = [dm]; reasons.push(`身${state === '身弱' ? '弱' : '偏弱'}而食伤最重（${pct[shi]}%），泄气太过用印制食伤、生身：用${tag(yin)}，比劫为辅`); }
+      ji = enemies;
+    } else {
+      if (pct[dm] >= pct[yin]) {
+        if (pct[guan] >= 5) { yong = [guan]; xi = [cai, shi]; reasons.push(`身${state === '身强' ? '强' : '偏强'}而比劫多（${pct[dm]}%），用${tag(guan)}制比劫，财生官为辅，食伤泄秀也可`); }
+        else { yong = [shi]; xi = [cai]; reasons.push(`身${state === '身强' ? '强' : '偏强'}而比劫多（${pct[dm]}%），原局官杀几乎没有，用${tag(shi)}泄秀，食伤再生财`); }
+      } else {
+        yong = [cai]; xi = [shi, guan];
+        reasons.push(`身${state === '身强' ? '强' : '偏强'}而印多（${pct[yin]}%），用${tag(cai)}破印，食伤生财为辅`);
+      }
+      ji = [yin, dm].sort((a, c) => pct[c] - pct[a]);
+    }
+  }
+
+  // 调候：冬生无火、夏生无水，调候优先（从格、专旺不改）
+  const season = SEASON[b.month.zhi];
+  if (!pf.cong) {
+    const need: WuXing | null = season === '冬' && pct['火'] < 10 ? '火' : season === '夏' && pct['水'] < 10 ? '水' : null;
+    if (need) {
+      method = `调候为先，${method}为辅`;
+      yong = [need, ...yong.filter((w) => w !== need)];
+      xi = xi.filter((w) => w !== need);
+      ji = ji.filter((w) => w !== need);
+      reasons.unshift(`${season}月生，原局${need}只有约 ${pct[need]}%，${season === '冬' ? '寒' : '燥'}气当头，先取${tag(need)}调候，再论强弱`);
+    } else if (season === '冬' || season === '夏') {
+      const helper: WuXing = season === '冬' ? '火' : '水';
+      if (!yong.includes(helper) && !ji.includes(helper) && !xi.includes(helper)) xi.push(helper);
+    }
+  }
+
+  // 通关：两股势力都在三成上下、又相克，取中间那一行化解
+  if (!pf.cong) {
+    for (const a of WX5) {
+      const bb = CTRL[a];
+      if (pct[a] >= 28 && pct[bb] >= 28) {
+        const bridge = GEN[a];
+        if (!ji.includes(bridge) && !yong.includes(bridge)) {
+          xi = [bridge, ...xi.filter((w) => w !== bridge)];
+          reasons.push(`${a}（${pct[a]}%）与${bb}（${pct[bb]}%）两强相克，${bridge}能通关（${a}生${bridge}、${bridge}生${bb}），见${bridge}能化解`);
+        }
+      }
+    }
+  }
+  xi = xi.filter((w) => !yong.includes(w));
+  ji = ji.filter((w) => !yong.includes(w) && !xi.includes(w));
+  const caiRole: YongShen['caiRole'] = yong.includes(cai) || xi.includes(cai) ? '喜' : ji.includes(cai) ? '忌' : '闲';
+  return { method, state, yong, xi, ji, reasons, caiRole, lowConfidence };
+}
+
+/** 一个干支对这张盘的顺逆：天干 1 份、地支本气 1.5 份、中气 0.5 份 */
+export function luckScore(gz: string, ys: YongShen): number {
+  const f = (w: WuXing) => (ys.yong.includes(w) ? 2 : ys.xi.includes(w) ? 1 : ys.ji[0] === w ? -2 : ys.ji.includes(w) ? -1.5 : 0);
+  const hide = ZHI_HIDE[gz[1]];
+  return f(wxOfGan(gz[0])) + 1.5 * f(wxOfGan(hide[0])) + (hide[1] ? 0.5 * f(wxOfGan(hide[1])) : 0);
+}
+
+export function luckWord(score: number): string {
+  return score >= 3.5 ? '大顺' : score >= 1.5 ? '顺' : score > -1.5 ? '平' : score > -3.5 ? '逆' : '大逆';
+}
+
+export function yongShenText(ys: YongShen): string {
+  const role = (w: WuXing) => w;
+  return [
+    `喜用神（程序按「调候 → 从格专旺 → 扶抑 → 通关」定好，全篇的喜忌、好坏年份、补什么避什么都照这里，不要自己另定）：`,
+    `- 日主状态：${ys.state}；取法：${ys.method}${ys.lowConfidence ? '（接近中和，喜忌落差小，说话留余地）' : ''}`,
+    `- 用神：${ys.yong.map(role).join('、')}；喜神：${ys.xi.map(role).join('、') || '无'}；忌神：${ys.ji.map(role).join('、') || '无'}`,
+    ...ys.reasons.map((r) => `- 依据：${r}`),
+    `- 财星在这张盘里为${ys.caiRole}${ys.caiRole === '忌' ? '：财来时多是钱过手、为钱劳碌，得财要靠比劫印的年份把身扶起来' : ys.caiRole === '喜' ? '：财星到的年份是真进财' : ''}`,
+  ].join('\n');
+}
+
+/** 财运专用：这一步运 / 这一年在钱上的具体意思 + 参考星级 */
+export function wealthReading(gz: string, b: BaziInfo, ys: YongShen): { stars: number; notes: string[] } {
+  const dg = b.day.gan;
+  const dm = wxOfGan(dg);
+  const g = tenGod(dg, gz[0]);
+  const z = tenGod(dg, ZHI_HIDE[gz[1]][0]);
+  const hit = (grp: string) => GROUP[grp].includes(g) || GROUP[grp].includes(z);
+  const roleOf = (w: WuXing) => (ys.yong.includes(w) || ys.xi.includes(w) ? '喜' : ys.ji.includes(w) ? '忌' : '闲');
+  const yinWx = WX5.find((k) => GEN[k] === dm)!;
+  const notes: string[] = [];
+  let adj = 0;
+  if (hit('财')) {
+    if (ys.caiRole === '喜') { notes.push('财星为喜，进财实在'); adj += 1; }
+    else if (ys.caiRole === '忌') { notes.push('财星为忌，钱多过手难留，为钱奔波或因财惹事，宜守'); adj -= 1; }
+    else notes.push('财星到，有进账机会');
+  }
+  if (hit('比劫')) {
+    if (roleOf(dm) === '喜') { notes.push('比劫为喜，靠朋友、同行、合伙得财，身担得起财'); adj += 0.5; }
+    else { notes.push('比劫为忌，防借钱不还、合伙分利、被抢生意'); adj -= 1; }
+  }
+  if (hit('食伤')) {
+    if (roleOf(GEN[dm]) === '喜') notes.push('食伤为喜，靠手艺、点子、表达生财');
+    else notes.push('食伤为忌，想法多、花销大，投资易冲动');
+  }
+  if (hit('印')) {
+    if (roleOf(yinWx) === '喜') notes.push('印为喜，有长辈、贵人、平台托底');
+    else if (ys.caiRole === '喜') notes.push('印为忌，求财的劲头弱，机会容易拖过去');
+  }
+  const ku = KU[CTRL[dm]];
+  const natal = [b.year.zhi, b.month.zhi, b.day.zhi, b.hour?.zhi];
+  for (const k of ku) {
+    if (natal.includes(k) && zhiRelations(gz[1], k).includes('相冲')) {
+      notes.push(ys.caiRole === '忌' ? `冲开财库${k}，大进大出，守不住反而破财` : `冲开财库${k}，有一笔大的进账或置产机会`);
+      adj += ys.caiRole === '忌' ? -0.5 : 1;
+    }
+  }
+  const score = luckScore(gz, ys);
+  const stars = Math.max(1, Math.min(5, Math.round(3 + score / 2 + adj)));
+  return { stars, notes };
+}
+
 /* ------------------------------ 文字表 ------------------------------ */
 function pillarLine(label: string, p: Pillar, dayGan: string, isDay: boolean): string {
   const hide = ZHI_HIDE[p.zhi].map((g) => `${g}${tenGod(dayGan, g)}`).join('、');
@@ -214,6 +398,8 @@ export function baziDetailText(b: BaziInfo, o: DetailOptions): string {
   lines.push(`旺衰依据：日主${dg}${wxOfGan(dg)}；${st.deLing ? '得令' : '不得令'}（月令${b.month.zhi}本气${ZHI_HIDE[b.month.zhi][0]}）；得地：${st.deDi.join('、') || '无根'}；得势：${st.deShi.join('、') || '无'}；生扶日主的力量合计约 ${st.supportPct}%`);
   const pf = patternFlags(b);
   lines.push(`格局提醒：${pf.cong ?? '普通格局，按身强身弱论'}${pf.tiaohou ? `；调候：${pf.tiaohou}` : ''}`);
+  const ys = yongShen(b);
+  lines.push(yongShenText(ys));
   const inner: string[] = [];
   for (let i = 0; i < natal.length; i++) for (let j = i + 1; j < natal.length; j++) {
     for (const r of ganRelations(natal[i].gz[0], natal[j].gz[0])) inner.push(`${natal[i].label}干${natal[i].gz[0]}与${natal[j].label}干${natal[j].gz[0]}${r}`);
@@ -222,14 +408,14 @@ export function baziDetailText(b: BaziInfo, o: DetailOptions): string {
   lines.push(`原局内部：${inner.join('，') || '无冲合刑害'}`);
   if (o.dayun) {
     lines.push('大运与原局：');
-    for (const s of o.dayun.steps) lines.push(`- ${s.ganZhi}运 ${s.startAge}–${s.endAge}岁（${s.startYear}–${s.endYear}）｜${s.ganZhi[0]}${tenGod(dg, s.ganZhi[0])}、${s.ganZhi[1]}本气${tenGod(dg, ZHI_HIDE[s.ganZhi[1]][0])}｜${relText(s.ganZhi, natal)}`);
+    for (const s of o.dayun.steps) lines.push(`- ${s.ganZhi}运 ${s.startAge}–${s.endAge}岁（${s.startYear}–${s.endYear}）｜${s.ganZhi[0]}${tenGod(dg, s.ganZhi[0])}、${s.ganZhi[1]}本气${tenGod(dg, ZHI_HIDE[s.ganZhi[1]][0])}｜${relText(s.ganZhi, natal)}｜对这张盘${luckWord(luckScore(s.ganZhi, ys))}`);
   }
   const thisYear = o.today.getFullYear();
   if (o.birthYear) {
     const from = o.period === 'life' ? o.birthYear + 1 : thisYear - 1;
     const to = o.period === 'life' ? Math.min(o.birthYear + 90, (o.dayun?.steps.at(-1)?.endYear ?? o.birthYear + 90)) : thisYear + 3;
     lines.push(`流年表（${from}–${to}，提到哪一年就用这里那一年的干支）：`);
-    for (let y = from; y <= to; y++) lines.push(yearLine(y, o.birthYear, dg, natal, o.dayun));
+    for (let y = from; y <= to; y++) lines.push(`${yearLine(y, o.birthYear, dg, natal, o.dayun)}｜${luckWord(luckScore(yearGanZhi(y), ys))}`);
   }
   if (o.period === 'year') {
     lines.push('流月（按节气换月，从本月起十二个月）：');
@@ -378,6 +564,8 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
   const guanWx = (Object.keys(CTRL) as WuXing[]).find((k) => CTRL[k] === dm)!;
   const yinWx = (Object.keys(GEN) as WuXing[]).find((k) => GEN[k] === dm)!;
   const lines: string[] = ['这一题的专项看点（程序已算好，这一题主要就看这些）：'];
+  const ys = yongShen(b);
+  const isWealth = topic === 'wealth';
   const show = (name: string, grp: string) => {
     const pos = positions(b, GROUP[grp]);
     lines.push(`${name}：${pos.join('；') || '原局没有'}`);
@@ -426,7 +614,13 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
   }
   if (o.dayun) {
     lines.push('每步大运对这一题的引动：');
-    for (const s of o.dayun.steps) lines.push(`- ${s.ganZhi}运（${s.startYear}–${s.endYear}）：${triggers(s.ganZhi, b, topic, o.gender).join('；') || '这一题上平'}`);
+    for (const s of o.dayun.steps) {
+      const base = triggers(s.ganZhi, b, topic, o.gender);
+      if (isWealth) {
+        const wr = wealthReading(s.ganZhi, b, ys);
+        lines.push(`- ${s.ganZhi}运（${s.startYear}–${s.endYear}，${s.startAge}–${s.endAge}岁）：财运参考 ${wr.stars} 星；${[...base, ...wr.notes].join('；') || '钱上平'}`);
+      } else lines.push(`- ${s.ganZhi}运（${s.startYear}–${s.endYear}）：${base.join('；') || '这一题上平'}`);
+    }
   }
   if (o.birthYear) {
     const thisYear = o.today.getFullYear();
@@ -435,9 +629,31 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
     const hits: string[] = [];
     for (let y = from; y <= to; y++) {
       const t = triggers(yearGanZhi(y), b, topic, o.gender);
-      if (t.length) hits.push(`${y} ${yearGanZhi(y)}：${t.join('；')}`);
+      if (isWealth) {
+        const wr = wealthReading(yearGanZhi(y), b, ys);
+        if (t.length || wr.notes.length || wr.stars !== 3) hits.push(`${y} ${yearGanZhi(y)}：${wr.stars} 星；${[...t, ...wr.notes].join('；') || '平'}`);
+      } else if (t.length) hits.push(`${y} ${yearGanZhi(y)}：${t.join('；')}`);
     }
-    if (hits.length) lines.push(`这一题被引动的年份（${from}–${to}）：`, ...hits);
+    if (hits.length) lines.push(isWealth ? `每年财运（${from}–${to}，星级是程序按喜用神和引动算的参考，没列出的年份是平平的 3 星）：` : `这一题被引动的年份（${from}–${to}）：`, ...hits);
+  }
+  if (isWealth && o.period === 'year') {
+    lines.push('每月财运参考（按节气换月）：');
+    for (let k = 0; k < 12; k++) {
+      const d = new Date(o.today.getFullYear(), o.today.getMonth() + k, 15);
+      const gz = Solar.fromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate()).getLunar().getMonthInGanZhiExact();
+      const wr = wealthReading(gz, b, ys);
+      lines.push(`${d.getFullYear()}年${d.getMonth() + 1}月 ${gz}：${wr.stars} 星；${wr.notes.join('；') || '平'}`);
+    }
+  }
+  if (isWealth && (o.period === 'month' || o.period === 'week')) {
+    const n = o.period === 'week' ? 7 : 28;
+    lines.push('每日财运参考（一周取每天，一个月按周看时取那一周里的多数）：');
+    for (let k = 0; k < n; k++) {
+      const d = new Date(o.today.getFullYear(), o.today.getMonth(), o.today.getDate() + k);
+      const gz = Solar.fromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate()).getLunar().getDayInGanZhiExact();
+      const wr = wealthReading(gz, b, ys);
+      lines.push(`${d.getMonth() + 1}月${d.getDate()}日 ${gz}：${wr.stars} 星${wr.notes.length ? `；${wr.notes.join('；')}` : ''}`);
+    }
   }
   return lines.join('\n');
 }
@@ -454,13 +670,12 @@ export function wealthTierScore(b: BaziInfo, dy: DaYunInfo | null): { score: num
   const caiWx = CTRL[dm];
   const shiWx = GEN[dm];
   const guanWx = (Object.keys(CTRL) as WuXing[]).find((k) => CTRL[k] === dm)!;
-  const yinWx = (Object.keys(GEN) as WuXing[]).find((k) => GEN[k] === dm)!;
   const ps = [b.year, b.month, b.day, b.hour].filter(Boolean) as Pillar[];
   const caiTou = ps.filter((p) => p !== b.day && wxOfGan(p.gan) === caiWx).length;
   const caiRoot = ps.filter((p) => wxOfGan(ZHI_HIDE[p.zhi][0]) === caiWx).length;
   const cai = st.percent[caiWx], shi = st.percent[shiWx], sup = st.supportPct;
-  const xi: WuXing[] = sup < 45 ? [yinWx, dm] : [caiWx, shiWx, guanWx];
-  const good = (dy?.steps ?? []).filter((s) => xi.includes(wxOfGan(s.ganZhi[0])) || xi.includes(wxOfGan(ZHI_HIDE[s.ganZhi[1]][0])));
+  const ys = yongShen(b);
+  const good = (dy?.steps ?? []).filter((s) => luckScore(s.ganZhi, ys) >= 1.5);
   const items: string[] = [];
   let score = 0;
   const add = (n: number, why: string) => {
@@ -479,6 +694,10 @@ export function wealthTierScore(b: BaziInfo, dy: DaYunInfo | null): { score: num
   else add(-1, '财星在地支本气无根');
   if (pf.caiDamage.length) add(-Math.min(2, pf.caiDamage.length), `财星受破（${pf.caiDamage.join('；')}）`);
   if (pf.tiaohou?.includes('急需')) add(-1, '调候不足');
+  if (!pf.cong) {
+    if (ys.caiRole === '喜') add(1, '财星是喜用');
+    else if (ys.caiRole === '忌') add(-1, '财星是忌神');
+  }
   const ku = KU[caiWx];
   if (ps.some((p) => ku.includes(p.zhi))) add(1, `原局有财库${ku.join('、')}`);
   if (shi > 0 && cai > 0) add(1, '食伤生财成链');
@@ -486,14 +705,14 @@ export function wealthTierScore(b: BaziInfo, dy: DaYunInfo | null): { score: num
   if (st.percent[dm] > 25) add(-1, `比劫约 ${st.percent[dm]}%，分财的多`);
   if (dy) {
     // 大运按引动算：走喜用、并且引动了财星或财库的才算真正的财运
-    const wealthy = good.filter((st2) => triggers(st2.ganZhi, b, 'wealth', undefined).some((t) => t.startsWith('财星') || t.includes('财库') || t === '食伤生财'));
-    if (wealthy.length >= 3) add(2, `一生走喜用且引动财的大运 ${wealthy.length} 步`);
-    else if (wealthy.length >= 1) add(1, `一生走喜用且引动财的大运 ${wealthy.length} 步`);
-    else add(-1, '一生没有既走喜用又引动财的大运');
+    const wealthy = good.filter((st2) => wealthReading(st2.ganZhi, b, ys).stars >= 4);
+    if (wealthy.length >= 3) add(2, `一生财运 4 星以上的大运 ${wealthy.length} 步`);
+    else if (wealthy.length >= 1) add(1, `一生财运 4 星以上的大运 ${wealthy.length} 步`);
+    else add(-1, '一生没有财运 4 星以上的大运');
     if (wealthy.filter((x) => x.endAge >= 25 && x.startAge <= 55).length >= 2) add(1, '其中至少两步落在 25–55 岁的当打之年');
   }
   const tier = score <= 1 ? '温饱' : score <= 3 ? '小康' : score <= 5 ? '小富' : score <= 7 ? '中富' : '大富';
-  return { score, tier, items, unreliable: Boolean(pf.cong) || Boolean(pf.tiaohou?.includes('急需')) };
+  return { score, tier, items, unreliable: false };
 }
 
 /** 判断财富层次要用的几样：程序列事实并给参考档 */
@@ -503,25 +722,22 @@ function wealthLevelFactors(b: BaziInfo, dy: DaYunInfo | null): string[] {
   const caiWx = CTRL[dm];
   const shiWx = GEN[dm];
   const guanWx = (Object.keys(CTRL) as WuXing[]).find((k) => CTRL[k] === dm)!;
-  const yinWx = (Object.keys(GEN) as WuXing[]).find((k) => GEN[k] === dm)!;
   const ps = [b.year, b.month, b.day, b.hour].filter(Boolean) as Pillar[];
   const caiTou = ps.filter((p) => p !== b.day && wxOfGan(p.gan) === caiWx).length;
   const caiRoot = ps.filter((p) => wxOfGan(ZHI_HIDE[p.zhi][0]) === caiWx).length;
   const has = (wx: WuXing) => st.percent[wx] > 0;
-  const tierWord = st.supportPct < 35 ? '偏弱' : st.supportPct > 55 ? '偏强' : '接近中和';
-  const xi: WuXing[] = st.supportPct < 45 ? [yinWx, dm] : [caiWx, shiWx, guanWx];
-  const goodSteps = (dy?.steps ?? []).filter((s) => xi.includes(wxOfGan(s.ganZhi[0])) || xi.includes(wxOfGan(ZHI_HIDE[s.ganZhi[1]][0])));
+  const ys = yongShen(b);
+  const goodSteps = (dy?.steps ?? []).filter((s) => wealthReading(s.ganZhi, b, ys).stars >= 4);
   const ws = wealthTierScore(b, dy);
   const out = [
     '判断财富层次用的几样（程序列的事实）：',
-    `- 日主力量${tierWord}（生扶约 ${st.supportPct}%）；按力量看，喜用倾向在${xi.join('、')}`,
+    `- 日主${ys.state}（生扶约 ${st.supportPct}%）；用神${ys.yong.join('、')}，财星为${ys.caiRole}`,
     `- 财星透干 ${caiTou} 个，财星在地支本气 ${caiRoot} 处`,
     `- 食伤生财：${has(shiWx) && has(caiWx) ? '原局食伤和财星都有，成链' : '链条不全'}`,
     `- 财官相生：${has(caiWx) && has(guanWx) ? '原局财和官杀都有' : '缺一'}`,
     `- 比劫（分财）约 ${st.percent[dm]}%`,
   ];
-  if (dy) out.push(`- 一生九步大运里，走${xi.join('、')}的有 ${goodSteps.length} 步：${goodSteps.map((s) => `${s.ganZhi}（${s.startAge}–${s.endAge}岁）`).join('、') || '无'}`);
+  if (dy) out.push(`- 一生大运里财运 4 星以上的有 ${goodSteps.length} 步：${goodSteps.map((s) => `${s.ganZhi}（${s.startAge}–${s.endAge}岁）`).join('、') || '无'}`);
   out.push(`- 程序参考档：${ws.tier}（${ws.items.join('；')}；合计 ${ws.score} 分，≤1 温饱、2–3 小康、4–5 小富、6–7 中富、≥8 大富）`);
-  if (ws.unreliable) out.push('- 注意：这张盘有从格或调候问题，打分公式容易算偏，按格局重新判断档位');
   return out;
 }

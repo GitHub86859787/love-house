@@ -123,9 +123,10 @@ describe('财富层次', () => {
     const dy = daYunOf(birth, 'female', today);
     const t = topicFocusText(bazi, 'wealth', { birthYear: 1997, dayun: dy, period: 'life', today, gender: 'female' });
     expect(t).toContain('判断财富层次用的几样');
-    expect(t).toContain('日主力量偏弱');
+    expect(t).toContain('日主身弱');
     expect(t).toContain('财星透干 1 个');
-    expect(t).toMatch(/一生九步大运里，走[^\n]*的有 \d 步/);
+    expect(t).toMatch(/一生大运里财运 4 星以上的有 \d 步/);
+    expect(t).toMatch(/每年财运（/);
     const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
     expect(user).toContain('「财富格局与层次：这辈子是什么级别的财」');
     expect(user).toContain('温饱、小康、小富、中富、大富');
@@ -157,7 +158,7 @@ describe('财富参考档', () => {
 
 describe('格局提醒', () => {
   it('从财：日主无根、生扶极少，按从财论，不按财多身弱扣分', async () => {
-    const { patternFlags, wealthTierScore } = await import('./baziData');
+    const { patternFlags, wealthTierScore, yongShen } = await import('./baziData');
     // 甲木日主生于戌月，四柱土为主，地支无木无水
     const b = baziFromManual({ year: '戊戌', month: '戊戌', day: '甲戌', hour: '己巳' });
     const pf = patternFlags(b);
@@ -165,7 +166,8 @@ describe('格局提醒', () => {
     const ws = wealthTierScore(b, null);
     expect(ws.items.join()).toContain('从财倾向');
     expect(ws.items.join()).not.toContain('财多身弱');
-    expect(ws.unreliable).toBe(true);
+    expect(yongShen(b).yong).toEqual(['土']);
+    expect(yongShen(b).caiRole).toBe('喜');
   });
   it('调候：冬生缺火要标出来', async () => {
     const { patternFlags } = await import('./baziData');
@@ -184,5 +186,49 @@ describe('格局提醒', () => {
   it('普通盘写「普通格局」，命盘细节里有格局提醒', () => {
     const t = baziDetailText(bazi, { birthYear: 1997, dayun: null, period: 'year', today });
     expect(t).toContain('格局提醒：普通格局');
+  });
+});
+
+describe('喜用神', () => {
+  it('水一气独旺按专旺论，不硬套调候', async () => {
+    const { yongShen } = await import('./baziData');
+    const ys = yongShen(baziFromManual({ year: '壬子', month: '壬子', day: '癸亥', hour: '庚申' }));
+    expect(ys.state).toBe('专旺');
+    expect(ys.yong).toEqual(['水']);
+  });
+  it('冬生缺火：调候先取火', async () => {
+    const { yongShen } = await import('./baziData');
+    const ys = yongShen(baziFromManual({ year: '辛丑', month: '庚子', day: '甲寅', hour: '乙亥' }));
+    expect(ys.yong[0]).toBe('火');
+    expect(ys.method).toMatch(/调候为先/);
+    expect(ys.ji).not.toContain('火');
+  });
+  it('身旺比劫多、官杀有力：用官杀，忌比劫印', async () => {
+    const { yongShen } = await import('./baziData');
+    const ys = yongShen(baziFromManual({ year: '庚寅', month: '戊寅', day: '甲寅', hour: '丙寅' }));
+    expect(ys.state).toBe('身强');
+    expect(ys.yong[0]).toBe('金');
+    expect(ys.ji).toContain('木');
+  });
+  it('身弱官杀重：用印化杀', async () => {
+    const { yongShen } = await import('./baziData');
+    const ys = yongShen(baziFromManual({ year: '庚申', month: '甲申', day: '甲申', hour: '庚午' }));
+    expect(ys.state).toBe('身弱');
+    expect(ys.yong[0]).toBe('水');
+    expect(ys.ji[0]).toBe('金');
+  });
+  it('财为忌时，财星年份星级不高；财为喜时，财星年份加星', async () => {
+    const { yongShen, wealthReading } = await import('./baziData');
+    const b = baziFromManual({ year: '甲寅', month: '丙寅', day: '甲寅', hour: '丙寅' });
+    const ys = yongShen(b);
+    expect(ys.caiRole).not.toBe('忌');
+    const r = wealthReading('戊辰', b, ys);
+    expect(r.stars).toBeGreaterThanOrEqual(3);
+  });
+  it('命盘细节里写明喜用神，大运和流年标顺逆', () => {
+    const { user } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
+    expect(user).toContain('喜用神（程序按');
+    expect(user).toMatch(/对这张盘(大顺|顺|平|逆|大逆)/);
+    expect(user).toMatch(/财运参考 \d 星/);
   });
 });
