@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Birth, BirthPlace, ManualPillars } from '@/db/types';
-import { CITIES } from '@/config/cities';
+import { CITIES, PROVINCES, provinceOf } from '@/config/cities';
 import { buildChart, GAN_LIST, SHICHEN_OPTIONS, ZHI_LIST } from '@/fortune/chart';
 import { REMIND_LABELS, lunarLabel } from '@/lib/birthday';
 import { Button } from '@/ui/Button';
@@ -16,7 +16,16 @@ export interface BirthDraft {
   shichen: string;
   exactTime: string;
   remind: 'solar' | 'lunar' | 'both';
+  /** 选的城市名；手动填写时为空 */
   placeName: string;
+  /** 下拉里选的省份 */
+  placeProvince: string;
+  /** 手动填写出生地 */
+  placeManual: boolean;
+  placeManualName: string;
+  placeLon: string;
+  placeLat: string;
+  placeTz: string;
   manual: boolean;
   mp: { yG: string; yZ: string; mG: string; mZ: string; dG: string; dZ: string; hG: string; hZ: string };
 }
@@ -30,6 +39,12 @@ export const EMPTY_BIRTH_DRAFT: BirthDraft = {
   exactTime: '',
   remind: 'both',
   placeName: '',
+  placeProvince: '',
+  placeManual: false,
+  placeManualName: '',
+  placeLon: '',
+  placeLat: '',
+  placeTz: '8',
   manual: false,
   mp: { yG: '', yZ: '', mG: '', mZ: '', dG: '', dZ: '', hG: '', hZ: '' },
 };
@@ -45,10 +60,30 @@ export function draftFromBirth(b?: Birth): BirthDraft {
     shichen: b.hour == null ? '' : b.minute != null ? 'exact' : SHICHEN_OPTIONS.find((o) => o.hour === b.hour)?.zhi ?? 'exact',
     exactTime: b.hour == null ? '' : `${String(b.hour).padStart(2, '0')}:${String(b.minute ?? 0).padStart(2, '0')}`,
     remind: b.remind ?? 'both',
-    placeName: b.place?.name ?? '',
+    ...placeDraft(b.place),
     manual: Boolean(mp),
     mp: { yG: mp?.year[0] ?? '', yZ: mp?.year[1] ?? '', mG: mp?.month[0] ?? '', mZ: mp?.month[1] ?? '', dG: mp?.day[0] ?? '', dZ: mp?.day[1] ?? '', hG: mp?.hour?.[0] ?? '', hZ: mp?.hour?.[1] ?? '' },
   };
+}
+
+/** 已存的出生地 → 草稿：在城市表里就选中，不在就当手动填写 */
+function placeDraft(pl?: BirthPlace): Pick<BirthDraft, 'placeName' | 'placeProvince' | 'placeManual' | 'placeManualName' | 'placeLon' | 'placeLat' | 'placeTz'> {
+  const empty = { placeName: '', placeProvince: '', placeManual: false, placeManualName: '', placeLon: '', placeLat: '', placeTz: '8' };
+  if (!pl) return empty;
+  const inList = CITIES.find((c) => c.name === pl.name && Math.abs(c.lon - pl.lon) < 0.05 && Math.abs(c.lat - pl.lat) < 0.05);
+  if (inList) return { ...empty, placeName: pl.name, placeProvince: provinceOf(pl.name) ?? '' };
+  return { ...empty, placeManual: true, placeManualName: pl.name, placeLon: String(pl.lon), placeLat: String(pl.lat), placeTz: String(pl.tz) };
+}
+
+/** 草稿里的出生地；手动填写时经纬度不合法返回 'invalid' */
+function placeFromDraft(d: BirthDraft): BirthPlace | undefined | 'invalid' {
+  if (d.placeManual) {
+    if (!d.placeLon && !d.placeLat && !d.placeManualName) return undefined;
+    const lon = Number(d.placeLon), lat = Number(d.placeLat), tz = Number(d.placeTz || '8');
+    if (!d.placeLon || !d.placeLat || !(lon >= -180 && lon <= 180) || !(lat >= -90 && lat <= 90) || !(tz >= -12 && tz <= 14)) return 'invalid';
+    return { name: d.placeManualName.trim() || `东经${lon}° 北纬${lat}°`, lon, lat, tz };
+  }
+  return CITIES.find((c) => c.name === d.placeName);
 }
 
 /** 草稿 → Birth；返回 'invalid' 表示填得不对，undefined 表示没填 */
@@ -67,7 +102,8 @@ export function birthFromDraft(d: BirthDraft): Birth | undefined | 'invalid' {
     const opt = SHICHEN_OPTIONS.find((o) => o.zhi === d.shichen);
     if (opt) time = { hour: opt.hour };
   }
-  const place: BirthPlace | undefined = CITIES.find((c) => c.name === d.placeName);
+  const place = placeFromDraft(d);
+  if (place === 'invalid') return 'invalid';
   let manualPillars: ManualPillars | undefined;
   if (d.manual) {
     const { yG, yZ, mG, mZ, dG, dZ, hG, hZ } = d.mp;
@@ -87,7 +123,7 @@ interface Props {
 
 /** 生辰输入区：年月日 + 时辰 + 实时预览 + "更多"（农历 / 提醒方式 / 出生地 / 手动四柱） */
 export function BirthSection({ value: d, onChange, isMe }: Props) {
-  const [more, setMore] = useState(Boolean(d.isLunar || d.placeName || d.manual || d.remind !== 'both'));
+  const [more, setMore] = useState(Boolean(d.isLunar || d.placeName || d.placeManual || d.manual || d.remind !== 'both'));
   const set = <K extends keyof BirthDraft>(k: K, v: BirthDraft[K]) => onChange({ ...d, [k]: v });
   const setMp = (k: keyof BirthDraft['mp'], v: string) => onChange({ ...d, mp: { ...d.mp, [k]: v } });
 
@@ -189,15 +225,56 @@ export function BirthSection({ value: d, onChange, isMe }: Props) {
             </Field>
 
             <Field label="出生地（可选）" hint="用于真太阳时校正时柱，以及本命盘的上升点与宫位。时间按该地标准时区，不考虑夏令时">
-              <Select value={d.placeName} onChange={(e) => set('placeName', e.target.value)}>
-                <option value="">不填</option>
-                {CITIES.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
+              <Row>
+                <Select
+                  value={d.placeManual ? '__manual' : d.placeProvince}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === '__manual') onChange({ ...d, placeManual: true, placeName: '', placeProvince: '' });
+                    else {
+                      const prov = PROVINCES.find((p) => p.name === v);
+                      onChange({ ...d, placeManual: false, placeProvince: v, placeName: prov && prov.cities.length === 1 ? prov.cities[0].name : '' });
+                    }
+                  }}
+                >
+                  <option value="">不填</option>
+                  {PROVINCES.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                  <option value="__manual">手动填写（表里没有的地方）</option>
+                </Select>
+                {!d.placeManual && d.placeProvince && (PROVINCES.find((p) => p.name === d.placeProvince)?.cities.length ?? 0) > 1 && (
+                  <Select value={d.placeName} onChange={(e) => set('placeName', e.target.value)}>
+                    <option value="">选城市</option>
+                    {PROVINCES.find((p) => p.name === d.placeProvince)!.cities.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Row>
             </Field>
+            {d.placeManual && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <Input placeholder="地名，比如：四川省阿坝州九寨沟县" value={d.placeManualName} maxLength={40} onChange={(e) => set('placeManualName', e.target.value)} />
+                <Row>
+                  <Input inputMode="decimal" placeholder="经度，比如 103.9" value={d.placeLon} onChange={(e) => set('placeLon', e.target.value.replace(/[^\d.-]/g, ''))} />
+                  <Input inputMode="decimal" placeholder="纬度，比如 33.3" value={d.placeLat} onChange={(e) => set('placeLat', e.target.value.replace(/[^\d.-]/g, ''))} />
+                  <Select value={d.placeTz} onChange={(e) => set('placeTz', e.target.value)} style={{ flex: 'none', width: 108 }}>
+                    {Array.from({ length: 27 }, (_, i) => i - 12).map((t) => (
+                      <option key={t} value={String(t)}>
+                        {t === 8 ? 'UTC+8 北京时间' : `UTC${t >= 0 ? '+' : ''}${t}`}
+                      </option>
+                    ))}
+                  </Select>
+                </Row>
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)' }}>经纬度在地图 App 里长按那个地方就能看到。东经、北纬填正数，西经、南纬填负数。国内都选北京时间。</div>
+                {placeFromDraft(d) === 'invalid' && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>经度要在 -180 到 180 之间，纬度在 -90 到 90 之间</div>}
+              </div>
+            )}
 
             <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 'var(--fs-sm)' }}>
               <input type="checkbox" checked={d.manual} onChange={(e) => set('manual', e.target.checked)} style={{ width: 20, height: 20, flex: 'none' }} />

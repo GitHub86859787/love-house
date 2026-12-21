@@ -154,3 +154,35 @@ describe('财富参考档', () => {
     expect(user).toMatch(/程序参考档：(温饱|小康|小富|中富|大富)/);
   });
 });
+
+describe('格局提醒', () => {
+  it('从财：日主无根、生扶极少，按从财论，不按财多身弱扣分', async () => {
+    const { patternFlags, wealthTierScore } = await import('./baziData');
+    // 甲木日主生于戌月，四柱土为主，地支无木无水
+    const b = baziFromManual({ year: '戊戌', month: '戊戌', day: '甲戌', hour: '己巳' });
+    const pf = patternFlags(b);
+    expect(pf.cong ?? '').toMatch(/^从财倾向/);
+    const ws = wealthTierScore(b, null);
+    expect(ws.items.join()).toContain('从财倾向');
+    expect(ws.items.join()).not.toContain('财多身弱');
+    expect(ws.unreliable).toBe(true);
+  });
+  it('调候：冬生缺火要标出来', async () => {
+    const { patternFlags } = await import('./baziData');
+    const b = baziFromManual({ year: '壬子', month: '壬子', day: '癸亥', hour: '庚申' });
+    expect(patternFlags(b).tiaohou ?? '').toMatch(/调候急需火/);
+  });
+  it('财星受破：财星被冲、被合', async () => {
+    const { patternFlags } = await import('./baziData');
+    // 丙日主，申金财被寅冲；庚财被乙合
+    const b = baziFromManual({ year: '乙卯', month: '庚寅', day: '丙申', hour: '戊子' });
+    const d = patternFlags(b).caiDamage.join();
+    expect(d).toContain('被年干乙合住');
+    expect(d).toContain('月支寅与日支申相冲，财星受冲');
+    expect(d).not.toContain('受日干');
+  });
+  it('普通盘写「普通格局」，命盘细节里有格局提醒', () => {
+    const t = baziDetailText(bazi, { birthYear: 1997, dayun: null, period: 'year', today });
+    expect(t).toContain('格局提醒：普通格局');
+  });
+});

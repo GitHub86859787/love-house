@@ -132,6 +132,54 @@ export function strengthOf(b: BaziInfo): Strength {
   return { percent, supportPct, deLing, deDi, deShi };
 }
 
+/* ------------------------------ 格局提醒：从格、调候、财星受破 ------------------------------ */
+export interface PatternFlags {
+  /** 从格 / 专旺倾向（null 表示普通格局） */
+  cong: string | null;
+  /** 调候 */
+  tiaohou: string | null;
+  /** 财星在原局里被冲、被合、被比劫克 */
+  caiDamage: string[];
+}
+
+const SEASON: Record<string, '春' | '夏' | '秋' | '冬'> = { 寅: '春', 卯: '春', 辰: '春', 巳: '夏', 午: '夏', 未: '夏', 申: '秋', 酉: '秋', 戌: '秋', 亥: '冬', 子: '冬', 丑: '冬' };
+
+export function patternFlags(b: BaziInfo): PatternFlags {
+  const dm = wxOfGan(b.day.gan);
+  const st = strengthOf(b);
+  const caiWx = CTRL[dm];
+  const shiWx = GEN[dm];
+  const guanWx = (Object.keys(CTRL) as WuXing[]).find((k) => CTRL[k] === dm)!;
+  let cong: string | null = null;
+  if (st.supportPct <= 15 && st.deDi.length === 0) {
+    const others: [string, WuXing][] = [['从财', caiWx], ['从杀', guanWx], ['从儿', shiWx]];
+    const top = others.sort((a, c) => st.percent[c[1]] - st.percent[a[1]])[0];
+    cong = `${top[0]}倾向（日主生扶只有约 ${st.supportPct}%、地支无根，${top[1]}最旺）：这种盘不按身弱论，顺着最旺的那股走反而好`;
+  } else if (st.supportPct >= 80) cong = `专旺倾向（生扶日主约 ${st.supportPct}%）：这种盘不按身强论，顺着旺势走`;
+  const season = SEASON[b.month.zhi];
+  let tiaohou: string | null = null;
+  if (season === '冬') tiaohou = st.percent['火'] < 10 ? `冬生寒，调候急需火，原局火只有约 ${st.percent['火']}%：火是这张盘的命根子之一` : `冬生寒，原局有火（约 ${st.percent['火']}%）调候`;
+  else if (season === '夏') tiaohou = st.percent['水'] < 10 ? `夏生燥，调候急需水，原局水只有约 ${st.percent['水']}%：水是这张盘的命根子之一` : `夏生燥，原局有水（约 ${st.percent['水']}%）调候`;
+  const caiDamage: string[] = [];
+  const ps: [string, Pillar | null][] = [['年', b.year], ['月', b.month], ['日', b.day], ['时', b.hour]];
+  ps.forEach(([lab, p], i) => {
+    if (!p) return;
+    if (lab !== '日' && wxOfGan(p.gan) === caiWx) {
+      ps.forEach(([l2, q], j) => {
+        if (!q || j === i || l2 === '日') return;
+        if (GAN_HE[pairKey(p.gan, q.gan)]) caiDamage.push(`${lab}干财星${p.gan}被${l2}干${q.gan}合住`);
+        if (wxOfGan(q.gan) === dm) caiDamage.push(`${lab}干财星${p.gan}受${l2}干${q.gan}比劫克`);
+      });
+    }
+    ps.forEach(([l2, q], j) => {
+      if (!q || j <= i || !CHONG.has(pairKey(p.zhi, q.zhi))) return;
+      const pc = wxOfGan(ZHI_HIDE[p.zhi][0]) === caiWx, qc = wxOfGan(ZHI_HIDE[q.zhi][0]) === caiWx;
+      if (pc || qc) caiDamage.push(`${lab}支${p.zhi}与${l2}支${q.zhi}相冲，财星受冲`);
+    });
+  });
+  return { cong, tiaohou, caiDamage: [...new Set(caiDamage)] };
+}
+
 /* ------------------------------ 文字表 ------------------------------ */
 function pillarLine(label: string, p: Pillar, dayGan: string, isDay: boolean): string {
   const hide = ZHI_HIDE[p.zhi].map((g) => `${g}${tenGod(dayGan, g)}`).join('、');
@@ -164,6 +212,8 @@ export function baziDetailText(b: BaziInfo, o: DetailOptions): string {
   else lines.push('时柱：未知');
   lines.push(`五行力量（天干 1 分，地支按藏干本气中气余气分配，月令加倍）：${(Object.keys(st.percent) as WuXing[]).map((k) => `${k}${st.percent[k]}%`).join('、')}`);
   lines.push(`旺衰依据：日主${dg}${wxOfGan(dg)}；${st.deLing ? '得令' : '不得令'}（月令${b.month.zhi}本气${ZHI_HIDE[b.month.zhi][0]}）；得地：${st.deDi.join('、') || '无根'}；得势：${st.deShi.join('、') || '无'}；生扶日主的力量合计约 ${st.supportPct}%`);
+  const pf = patternFlags(b);
+  lines.push(`格局提醒：${pf.cong ?? '普通格局，按身强身弱论'}${pf.tiaohou ? `；调候：${pf.tiaohou}` : ''}`);
   const inner: string[] = [];
   for (let i = 0; i < natal.length; i++) for (let j = i + 1; j < natal.length; j++) {
     for (const r of ganRelations(natal[i].gz[0], natal[j].gz[0])) inner.push(`${natal[i].label}干${natal[i].gz[0]}与${natal[j].label}干${natal[j].gz[0]}${r}`);
@@ -398,7 +448,7 @@ export const WEALTH_TIERS = ['温饱', '小康', '小富', '中富', '大富'] a
  * 财富层次参考档：按几项打分（不是古书原法，是把常用的判断依据量化，免得 AI 一律往中间靠）。
  * 身能担财、财有根有库、食伤生财、财官相生加分；财多身弱、身旺无财、比劫重、好运少扣分。
  */
-export function wealthTierScore(b: BaziInfo, dy: DaYunInfo | null): { score: number; tier: (typeof WEALTH_TIERS)[number]; items: string[] } {
+export function wealthTierScore(b: BaziInfo, dy: DaYunInfo | null): { score: number; tier: (typeof WEALTH_TIERS)[number]; items: string[]; unreliable: boolean } {
   const dm = wxOfGan(b.day.gan);
   const st = strengthOf(b);
   const caiWx = CTRL[dm];
@@ -411,33 +461,39 @@ export function wealthTierScore(b: BaziInfo, dy: DaYunInfo | null): { score: num
   const cai = st.percent[caiWx], shi = st.percent[shiWx], sup = st.supportPct;
   const xi: WuXing[] = sup < 45 ? [yinWx, dm] : [caiWx, shiWx, guanWx];
   const good = (dy?.steps ?? []).filter((s) => xi.includes(wxOfGan(s.ganZhi[0])) || xi.includes(wxOfGan(ZHI_HIDE[s.ganZhi[1]][0])));
-  const prime = good.filter((s) => s.endAge >= 25 && s.startAge <= 55).length;
   const items: string[] = [];
   let score = 0;
   const add = (n: number, why: string) => {
     score += n;
     items.push(`${n > 0 ? '+' : ''}${n} ${why}`);
   };
-  if (sup >= 35 && sup <= 60 && cai >= 15) add(2, '身财大致平衡，担得起财');
+  const pf = patternFlags(b);
+  const congCai = pf.cong?.startsWith('从财') ?? false;
+  if (congCai) add(2, '从财倾向，顺财而行');
+  else if (sup >= 35 && sup <= 60 && cai >= 15) add(2, '身财大致平衡，担得起财');
   else if (sup < 35 && cai + shi > 55) add(-1, '财多身弱，钱多过手、难守');
   else if (sup > 60 && cai < 10) add(-1, '身旺财轻，有力气没财可抓');
   if (caiTou >= 1) add(1, `财星透干 ${caiTou} 个`);
   if (caiRoot >= 2) add(2, `财星在地支本气 ${caiRoot} 处，根深`);
   else if (caiRoot === 1) add(1, '财星在地支本气 1 处，有根');
   else add(-1, '财星在地支本气无根');
+  if (pf.caiDamage.length) add(-Math.min(2, pf.caiDamage.length), `财星受破（${pf.caiDamage.join('；')}）`);
+  if (pf.tiaohou?.includes('急需')) add(-1, '调候不足');
   const ku = KU[caiWx];
   if (ps.some((p) => ku.includes(p.zhi))) add(1, `原局有财库${ku.join('、')}`);
   if (shi > 0 && cai > 0) add(1, '食伤生财成链');
   if (cai > 0 && st.percent[guanWx] > 0) add(1, '财官相生');
   if (st.percent[dm] > 25) add(-1, `比劫约 ${st.percent[dm]}%，分财的多`);
   if (dy) {
-    if (good.length >= 4) add(2, `一生走喜用的大运 ${good.length} 步`);
-    else if (good.length >= 2) add(1, `一生走喜用的大运 ${good.length} 步`);
-    else add(-1, `一生走喜用的大运只有 ${good.length} 步`);
-    if (prime >= 2) add(1, `其中 ${prime} 步落在 25–55 岁的当打之年`);
+    // 大运按引动算：走喜用、并且引动了财星或财库的才算真正的财运
+    const wealthy = good.filter((st2) => triggers(st2.ganZhi, b, 'wealth', undefined).some((t) => t.startsWith('财星') || t.includes('财库') || t === '食伤生财'));
+    if (wealthy.length >= 3) add(2, `一生走喜用且引动财的大运 ${wealthy.length} 步`);
+    else if (wealthy.length >= 1) add(1, `一生走喜用且引动财的大运 ${wealthy.length} 步`);
+    else add(-1, '一生没有既走喜用又引动财的大运');
+    if (wealthy.filter((x) => x.endAge >= 25 && x.startAge <= 55).length >= 2) add(1, '其中至少两步落在 25–55 岁的当打之年');
   }
   const tier = score <= 1 ? '温饱' : score <= 3 ? '小康' : score <= 5 ? '小富' : score <= 7 ? '中富' : '大富';
-  return { score, tier, items };
+  return { score, tier, items, unreliable: Boolean(pf.cong) || Boolean(pf.tiaohou?.includes('急需')) };
 }
 
 /** 判断财富层次要用的几样：程序列事实并给参考档 */
@@ -466,5 +522,6 @@ function wealthLevelFactors(b: BaziInfo, dy: DaYunInfo | null): string[] {
   ];
   if (dy) out.push(`- 一生九步大运里，走${xi.join('、')}的有 ${goodSteps.length} 步：${goodSteps.map((s) => `${s.ganZhi}（${s.startAge}–${s.endAge}岁）`).join('、') || '无'}`);
   out.push(`- 程序参考档：${ws.tier}（${ws.items.join('；')}；合计 ${ws.score} 分，≤1 温饱、2–3 小康、4–5 小富、6–7 中富、≥8 大富）`);
+  if (ws.unreliable) out.push('- 注意：这张盘有从格或调候问题，打分公式容易算偏，按格局重新判断档位');
   return out;
 }
