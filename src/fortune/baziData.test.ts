@@ -110,9 +110,25 @@ describe('专项看点', () => {
   });
   it('看一生·财运：开头两节是讲财的，不是泛泛的命局和性格；并要求只谈这一题', () => {
     const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
-    expect(user).toContain('「财在命里：财星、财库与身能不能担财」');
+    expect(user).toContain('「财富格局与层次：这辈子是什么级别的财」');
     expect(user).not.toContain('「性情底色与一生的主线」');
     expect(user).toContain('这一题的专项看点');
     expect(system).toMatch(/只谈这一题/);
+  });
+});
+
+describe('财富层次', () => {
+  it('财运看点里列出判断层次用的事实；一生财运第一节要求给出明确层次', async () => {
+    const { topicFocusText } = await import('./baziData');
+    const dy = daYunOf(birth, 'female', today);
+    const t = topicFocusText(bazi, 'wealth', { birthYear: 1997, dayun: dy, period: 'life', today, gender: 'female' });
+    expect(t).toContain('判断财富层次用的几样');
+    expect(t).toContain('日主力量偏弱');
+    expect(t).toContain('财星透干 1 个');
+    expect(t).toMatch(/一生九步大运里，走[^\n]*的有 \d 步/);
+    const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
+    expect(user).toContain('「财富格局与层次：这辈子是什么级别的财」');
+    expect(user).toContain('温饱、小康、小富、中富、大富');
+    expect(system).toMatch(/summary 里要点明这辈子的财富层次/);
   });
 });

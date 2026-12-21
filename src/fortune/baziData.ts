@@ -340,6 +340,7 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
     const natal = [b.year.zhi, b.month.zhi, b.day.zhi, b.hour?.zhi];
     lines.push(`财库（${caiWx}的库在${ku.join('、')}）：${natal.some((z) => z && ku.includes(z)) ? `原局有${natal.filter((z) => z && ku.includes(z)).join('、')}` : '原局没有'}`);
     lines.push(`身财对比：生扶日主约 ${st.supportPct}%，财星${caiWx}约 ${st.percent[caiWx]}%，食伤${shiWx}约 ${st.percent[shiWx]}%`);
+    lines.push(...wealthLevelFactors(b, o.dayun));
   }
   if (topic === 'love' || topic === 'overall') {
     if (o.gender) show(o.gender === 'male' ? '配偶星（男命看财星，妻）' : '配偶星（女命看官杀，夫）', o.gender === 'male' ? '财' : '官杀');
@@ -389,4 +390,33 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
     if (hits.length) lines.push(`这一题被引动的年份（${from}–${to}）：`, ...hits);
   }
   return lines.join('\n');
+}
+
+/** 判断财富层次要用的几样：程序只列事实，层次由 AI 按这些定 */
+function wealthLevelFactors(b: BaziInfo, dy: DaYunInfo | null): string[] {
+  const dg = b.day.gan;
+  const dm = wxOfGan(dg);
+  const st = strengthOf(b);
+  const caiWx = CTRL[dm];
+  const shiWx = GEN[dm];
+  const guanWx = (Object.keys(CTRL) as WuXing[]).find((k) => CTRL[k] === dm)!;
+  const yinWx = (Object.keys(GEN) as WuXing[]).find((k) => GEN[k] === dm)!;
+  const ps = [b.year, b.month, b.day, b.hour].filter(Boolean) as Pillar[];
+  const stems = ps.filter((p) => p !== b.day).map((p) => p.gan);
+  const caiTou = stems.filter((g) => wxOfGan(g) === caiWx).length;
+  const caiRoot = ps.filter((p) => wxOfGan(ZHI_HIDE[p.zhi][0]) === caiWx).length;
+  const has = (wx: WuXing) => st.percent[wx] > 0;
+  const tier = st.supportPct < 35 ? '偏弱' : st.supportPct > 55 ? '偏强' : '接近中和';
+  const xi: WuXing[] = st.supportPct < 45 ? [yinWx, dm] : [caiWx, shiWx, guanWx];
+  const goodSteps = (dy?.steps ?? []).filter((s) => xi.includes(wxOfGan(s.ganZhi[0])) || xi.includes(wxOfGan(ZHI_HIDE[s.ganZhi[1]][0])));
+  const out = [
+    '判断财富层次用的几样（程序列的事实）：',
+    `- 日主力量${tier}（生扶约 ${st.supportPct}%）；按力量看，喜用倾向在${xi.join('、')}`,
+    `- 财星透干 ${caiTou} 个，财星在地支本气 ${caiRoot} 处`,
+    `- 食伤生财：${has(shiWx) && has(caiWx) ? '原局食伤和财星都有，成链' : '链条不全'}`,
+    `- 财官相生：${has(caiWx) && has(guanWx) ? '原局财和官杀都有' : '缺一'}`,
+    `- 比劫（分财）约 ${st.percent[dm]}%`,
+  ];
+  if (dy) out.push(`- 一生九步大运里，走${xi.join('、')}的有 ${goodSteps.length} 步：${goodSteps.map((s) => `${s.ganZhi}（${s.startAge}–${s.endAge}岁）`).join('、') || '无'}`);
+  return out;
 }
