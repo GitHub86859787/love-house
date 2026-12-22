@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Birth, BirthPlace, ManualPillars } from '@/db/types';
 import { CITIES, PROVINCES, provinceOf } from '@/config/cities';
-import { buildChart, GAN_LIST, SHICHEN_OPTIONS, ZHI_LIST } from '@/fortune/chart';
+import { buildChart, leapMonthOf, GAN_LIST, SHICHEN_OPTIONS, ZHI_LIST } from '@/fortune/chart';
 import { REMIND_LABELS, lunarLabel } from '@/lib/birthday';
 import { Button } from '@/ui/Button';
 import { Field, Input, Row, Select } from '@/ui/Field';
@@ -12,6 +12,7 @@ export interface BirthDraft {
   bDay: string;
   bYear: string;
   isLunar: boolean;
+  isLeap: boolean;
   /** '' 未知，'exact' 具体时间，否则地支 */
   shichen: string;
   exactTime: string;
@@ -35,6 +36,7 @@ export const EMPTY_BIRTH_DRAFT: BirthDraft = {
   bDay: '',
   bYear: '',
   isLunar: false,
+  isLeap: false,
   shichen: '',
   exactTime: '',
   remind: 'both',
@@ -57,6 +59,7 @@ export function draftFromBirth(b?: Birth): BirthDraft {
     bDay: String(b.day),
     bYear: b.year ? String(b.year) : '',
     isLunar: b.isLunar ?? false,
+    isLeap: b.isLeap ?? false,
     shichen: b.hour == null ? '' : b.minute != null ? 'exact' : SHICHEN_OPTIONS.find((o) => o.hour === b.hour)?.zhi ?? 'exact',
     exactTime: b.hour == null ? '' : `${String(b.hour).padStart(2, '0')}:${String(b.minute ?? 0).padStart(2, '0')}`,
     remind: b.remind ?? 'both',
@@ -112,7 +115,7 @@ export function birthFromDraft(d: BirthDraft): Birth | undefined | 'invalid' {
   }
   // 没年份时提醒只能按填的历法
   const remind = year ? d.remind : d.isLunar ? 'lunar' : 'solar';
-  return { month, day, ...(year ? { year } : {}), ...(d.isLunar ? { isLunar: true } : {}), ...time, remind, ...(place ? { place } : {}), ...(manualPillars ? { manualPillars } : {}) };
+  return { month, day, ...(year ? { year } : {}), ...(d.isLunar ? { isLunar: true } : {}), ...(d.isLunar && d.isLeap && year && leapMonthOf(year) === month ? { isLeap: true } : {}), ...time, remind, ...(place ? { place } : {}), ...(manualPillars ? { manualPillars } : {}) };
 }
 
 interface Props {
@@ -134,7 +137,7 @@ export function BirthSection({ value: d, onChange, isMe }: Props) {
     const parts: string[] = [];
     if (parsed.isLunar) {
       const sm = c.solarText ?? '';
-      parts.push(`农历 ${parsed.month} 月 ${parsed.day} 日 → 公历 ${sm}${parsed.year ? '' : '（按今年）'}`);
+      parts.push(`农历${parsed.isLeap ? '闰' : ''} ${parsed.month} 月 ${parsed.day} 日 → 公历 ${sm}${parsed.year ? '' : '（按今年）'}`);
     } else {
       parts.push(`公历 ${parsed.month} 月 ${parsed.day} 日`);
       if (parsed.year) parts.push(`农历${lunarLabel(new Date(parsed.year, parsed.month - 1, parsed.day))}`);
@@ -214,6 +217,13 @@ export function BirthSection({ value: d, onChange, isMe }: Props) {
               </span>
             </label>
 
+            {d.isLunar && hasYear && Number(d.bYear) <= 2100 && leapMonthOf(Number(d.bYear)) === Number(d.bMonth) && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-sm)' }}>
+                <input type="checkbox" checked={d.isLeap} onChange={(e) => set('isLeap', e.target.checked)} style={{ width: 20, height: 20, flex: 'none' }} />
+                这一年有闰 {d.bMonth} 月，是闰月生的
+              </label>
+            )}
+
             <Field label="生日提醒按" hint={hasYear ? '公历和农历生日可以都提醒' : '没填年份，只能按填写的历法提醒'}>
               <Select value={hasYear ? d.remind : d.isLunar ? 'lunar' : 'solar'} disabled={!hasYear} onChange={(e) => set('remind', e.target.value as BirthDraft['remind'])}>
                 {(['both', 'solar', 'lunar'] as const).map((r) => (
@@ -224,7 +234,7 @@ export function BirthSection({ value: d, onChange, isMe }: Props) {
               </Select>
             </Field>
 
-            <Field label="出生地（可选）" hint="用于真太阳时校正时柱，以及本命盘的上升点与宫位。时间按该地标准时区，不考虑夏令时">
+            <Field label="出生地（可选）" hint="用于真太阳时校正时柱，以及本命盘的上升点与宫位。1986–1991 年夏天出生、填了具体时间的，会自动扣掉夏令时">
               <Row>
                 <Select
                   value={d.placeManual ? '__manual' : d.placeProvince}

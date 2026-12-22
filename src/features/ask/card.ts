@@ -226,7 +226,7 @@ export function drawAskCard(canvas: HTMLCanvasElement, d: AskCardData, dpr = 2):
   }
   // 走势
   if (r.timeline.length) {
-    heading(d.period === 'life' ? '大运' : '走势');
+    heading(d.period === 'life' ? '一生走势' : '走势');
     gap(8);
     for (const t of r.timeline) {
       const lines = wrapText(t.text, INNER - 12, measure(12));

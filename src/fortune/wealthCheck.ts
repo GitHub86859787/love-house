@@ -1,11 +1,10 @@
 /**
  * 财运的校验层：模型写完，代码核对，不靠模型自查。
- * 星级、label、方位等直接用代码的值覆盖；文字里写错的关系、禁用词、乱用「最」、漏写年份，标出来让那几节重写。
+ * 星级、label、方位等直接用代码的值覆盖；文字里有行话、说错或编出来的年份、金额，标出来让那几段重写。
  */
 import { CHONG, GAN_CHONG, GAN_HE, HAI, HE6, SANHE, XING, pairKey } from './baziData';
 import type { AskResult } from './askCore';
 import { leaksIn, plainRating } from './wealthPlain';
-import type { AspectRating } from './wealthCards';
 import type { WealthPromptOut } from './wealthPrompt';
 
 const Z = '[子丑寅卯辰巳午未申酉戌亥]';
@@ -41,12 +40,9 @@ export function badRelations(text: string): string[] {
 }
 
 const FORBIDDEN: [RegExp, string][] = [
-  [/上半年|下半年/, '用了「上半年 / 下半年」，要按流月说'],
-  [/第一次|头一回|唯一|一辈子最|这辈子最|一生中最/, '用了「第一次 / 唯一 / 一辈子最」'],
-  [/小富|中富|大富|温饱|小康/, '写了财富档次'],
-  [/\d+(?:\.\d+)?\s*(?:万|千)\s*元?|\d{3,}\s*元/, '写了具体金额'],
-  [/先说结论|白话说|盘上看/, '用了套话开头，换个自然的说法'],
-  [/星座|灵数|生命数字/, '混进了八字以外的体系'],
+  [/小富|中富|大富大贵|温饱线/, '写了财富档次'],
+  [/\d+(?:\.\d+)?\s*(?:万|千)\s*[元块]?|\d{3,}\s*[元块]/, '写了具体金额'],
+  [/星座|灵数|生命数字/, '混进了别的体系'],
   [/程序|系统|模型|数据/, '提到了程序 / 系统 / 模型 / 数据'],
 ];
 
@@ -56,66 +52,60 @@ export interface SectionIssue {
   problems: string[];
 }
 
-/** 逐节核对；返回有问题的小节 */
-export function checkWealth(r: AskResult, w: WealthPromptOut): SectionIssue[] {
+/** 不在小节里的两段，编号从这里起，和小节一起返修 */
+export const SUMMARY_INDEX = 1000;
+export const VERSE_INDEX = 1001;
+
+function problemsIn(text: string, w: WealthPromptOut): string[] {
   const P = w.plan.picks;
   const PP = w.plan.past;
-  const marked: Record<string, number[]> = {
-    变动最大: [P.shakiest?.year, PP.shakiest?.year].filter((y): y is number => Boolean(y)),
-    最难: [P.hardest?.year].filter((y): y is number => Boolean(y)),
-    最顺: [P.smoothest?.year, PP.smoothest?.year].filter((y): y is number => Boolean(y)),
+  const marked: Record<string, (number | undefined)[]> = {
+    变动最大: [P.shakiest?.year, PP.shakiest?.year],
+    最难: [P.hardest?.year],
+    最顺: [P.smoothest?.year, PP.smoothest?.year],
   };
-  const issues: SectionIssue[] = [];
-  r.sections.forEach((s, i) => {
-    const problems: string[] = [];
-    const text = s.body;
-    const bad = badRelations(text);
-    if (bad.length) problems.push(`这些关系写错了（盘上没有这种关系）：${bad.join('、')}`);
-    const leaks = leaksIn(text);
-    if (leaks.length) problems.push(`有命理术语或打分（${leaks.join('、')}），删掉，直接用大白话说意思`);
-    for (const [re, why] of FORBIDDEN) if (re.test(text)) problems.push(why);
-    for (const sentence of text.split(/[。！？\n]/)) {
-      for (const [word, year] of Object.entries(marked)) {
-        if (!sentence.includes(word)) continue;
-        const years: string[] = sentence.match(/(?:19|20|21)\d{2}/g) ?? [];
-        if (years.length && !years.some((y) => year.includes(Number(y)))) problems.push(`「${word}」只能用在 ${year.join(' / ') || '标出的'} 年上：${sentence.slice(0, 30)}`);
-      }
+  const problems: string[] = [];
+  const bad = badRelations(text);
+  const leaks = leaksIn(text);
+  if (bad.length || leaks.length) problems.push(`有行话或打分：${[...new Set([...leaks, ...bad])].join('、')}`);
+  for (const [re, why] of FORBIDDEN) if (re.test(text)) problems.push(why);
+  for (const sentence of text.split(/[。！？\n]/)) {
+    const years = sentence.match(/(?:19|20|21)\d{2}(?=\s*年)/g) ?? [];
+    for (const [word, right] of Object.entries(marked)) {
+      if (sentence.includes(word) && years.length && !years.some((y) => right.includes(Number(y)))) problems.push(`「${word}」说错了年份：${sentence.slice(0, 30)}`);
     }
-    const plan = w.sectionPlan[i];
-    if (plan?.mustYear && !text.includes(String(plan.mustYear))) problems.push(`这一节没写到 ${plan.mustYear} 年`);
-    if (problems.length) issues.push({ index: i, title: s.title, problems: [...new Set(problems)] });
+  }
+  // 没给过的年份就是自己编的
+  const given = new Set(w.user.match(/(?:19|20|21)\d{2}/g) ?? []);
+  const made = (text.match(/(?:19|20|21)\d{2}(?=\s*年)/g) ?? []).filter((y) => !given.has(y));
+  if (made.length) problems.push(`这些年份没看过，不能说：${[...new Set(made)].join('、')}`);
+  return [...new Set(problems)];
+}
+
+/** 逐段核对；返回有问题的段落 */
+export function checkWealth(r: AskResult, w: WealthPromptOut): SectionIssue[] {
+  const all = [
+    ...r.sections.map((s, index) => ({ index, title: s.title, text: `${s.title}\n${s.body}` })),
+    { index: SUMMARY_INDEX, title: '一句话', text: r.summary },
+    { index: VERSE_INDEX, title: '签诗白话', text: r.verseExplain },
+  ];
+  return all.flatMap(({ index, title, text }) => {
+    const problems = problemsIn(text, w);
+    return problems.length ? [{ index, title, problems }] : [];
   });
-  return issues;
 }
 
-/** 一句话点评里漏了术语，就换成代码写好的大白话 */
-function cleanNote(note: string | undefined, x: AspectRating): string {
-  return note && !leaksIn(note).length ? note : plainRating(x).replace(/^.*?。(?=.)/, '');
-}
-
-/** 星级、label、各方面、开运这些由代码定的值，直接盖上去 */
+/** 星级、点评、走势、开运都由代码定，直接盖上去 */
 export function applyWealthOverrides(r: AskResult, w: WealthPromptOut): AskResult {
-  const plan = w.plan;
-  const ratings = plan.ratings.map((x, i) => ({ aspect: x.aspect, stars: x.stars, note: cleanNote(r.ratings[i]?.note, x) }));
-  const timeline = w.timeline.map((t, i) => ({ label: t.label, stars: t.stars, text: r.timeline[i]?.text ?? '' }));
-  const sections = r.sections.length === w.sectionPlan.length ? r.sections.map((s, i) => ({ ...s, title: w.sectionPlan[i].title })) : r.sections;
+  const { plan } = w;
+  const best = plan.steps.filter((s) => s.step.current || s.step.startYear > (plan.steps.find((x) => x.step.current)?.step.startYear ?? 0)).sort((a, c) => c.stars - a.stars)[0];
   return {
     ...r,
     overallStars: plan.overallStars,
-    ratings,
-    timeline,
-    sections,
-    // 给本人看的签不列依据，全是术语
+    ratings: plan.ratings.map((x, i) => ({ aspect: x.aspect, stars: x.stars, note: i === 5 ? (best ? `往后最有劲的是${best.step.startAge}–${best.step.endAge}岁，方位${plan.lucky.direction}` : `方位${plan.lucky.direction}`) : plainRating(x).replace(/^.*?。(?=.)/, '').replace(/长处：/g, '').replace(/短处：/g, '留心：') })),
+    timeline: w.timeline.map((t) => ({ label: t.label, stars: t.stars, text: t.text })),
+    // 给本人看的签不列依据，全是行话
     basis: [],
     lucky: { ...r.lucky, colors: plan.lucky.colors, numbers: plan.lucky.numbers, direction: plan.lucky.direction },
   };
-}
-
-/** 走势里漏了术语的，从 1000 起编号，和小节一起返修 */
-export const TIMELINE_BASE = 1000;
-export function checkTimeline(r: AskResult): SectionIssue[] {
-  return r.timeline.flatMap((t, i) => {
-    const leaks = leaksIn(t.text);
-    return leaks.length ? [{ index: TIMELINE_BASE + i, title: t.label, problems: [`有命理术语或打分（${leaks.join('、')}），删掉，直接用大白话说意思`] }] : [];
-  });
 }

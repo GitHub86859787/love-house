@@ -5,6 +5,7 @@
 import { Solar } from 'lunar-typescript';
 import type { BaziInfo, Pillar, WuXing } from './chart';
 import type { DaYunInfo } from './dayun';
+import { factsOf, natalTargets } from './wealthCards';
 
 const GAN = '甲乙丙丁戊己庚辛壬癸';
 const ZHI = '子丑寅卯辰巳午未申酉戌亥';
@@ -323,8 +324,8 @@ export function yongShenText(ys: YongShen): string {
   ].join('\n');
 }
 
-/** 财运专用：这一步运 / 这一年在钱上的具体意思 + 参考星级 */
-export function wealthReading(gz: string, b: BaziInfo, ys: YongShen): { stars: number; notes: string[] } {
+/** 财运专用：这一步运 / 这一年在钱上的具体意思 + 参考星级。星级和「财运」一题同一套规则（wealthCards.factsOf） */
+export function wealthReading(gz: string, b: BaziInfo, ys: YongShen, outer: { label: string; gz: string }[] = []): { stars: number; notes: string[] } {
   const dg = b.day.gan;
   const dm = wxOfGan(dg);
   const g = tenGod(dg, gz[0]);
@@ -333,15 +334,14 @@ export function wealthReading(gz: string, b: BaziInfo, ys: YongShen): { stars: n
   const roleOf = (w: WuXing) => (ys.yong.includes(w) || ys.xi.includes(w) ? '喜' : ys.ji.includes(w) ? '忌' : '闲');
   const yinWx = WX5.find((k) => GEN[k] === dm)!;
   const notes: string[] = [];
-  let adj = 0;
   if (hit('财')) {
-    if (ys.caiRole === '喜') { notes.push('财星为喜，进财实在'); adj += 1; }
-    else if (ys.caiRole === '忌') { notes.push('财星为忌，钱多过手难留，为钱奔波或因财惹事，宜守'); adj -= 1; }
+    if (ys.caiRole === '喜') { notes.push('财星为喜，进财实在'); }
+    else if (ys.caiRole === '忌') { notes.push('财星为忌，钱多过手难留，为钱奔波或因财惹事，宜守'); }
     else notes.push('财星到，有进账机会');
   }
   if (hit('比劫')) {
-    if (roleOf(dm) === '喜') { notes.push('比劫为喜，靠朋友、同行、合伙得财，身担得起财'); adj += 0.5; }
-    else { notes.push('比劫为忌，防借钱不还、合伙分利、被抢生意'); adj -= 1; }
+    if (roleOf(dm) === '喜') { notes.push('比劫为喜，靠朋友、同行、合伙得财，身担得起财'); }
+    else { notes.push('比劫为忌，防借钱不还、合伙分利、被抢生意'); }
   }
   if (hit('食伤')) {
     if (roleOf(GEN[dm]) === '喜') notes.push('食伤为喜，靠手艺、点子、表达生财');
@@ -356,12 +356,10 @@ export function wealthReading(gz: string, b: BaziInfo, ys: YongShen): { stars: n
   for (const k of ku) {
     if (natal.includes(k) && zhiRelations(gz[1], k).includes('相冲')) {
       notes.push(ys.caiRole === '忌' ? `冲开财库${k}，大进大出，守不住反而破财` : `冲开财库${k}，有一笔大的进账或置产机会`);
-      adj += ys.caiRole === '忌' ? -0.5 : 1;
+     
     }
   }
-  const score = luckScore(gz, ys);
-  const stars = Math.max(1, Math.min(5, Math.round(3 + score / 2 + adj)));
-  return { stars, notes };
+  return { stars: factsOf(gz, b, ys, [...natalTargets(b), ...outer]).stars, notes };
 }
 
 /* ------------------------------ 文字表 ------------------------------ */
@@ -556,6 +554,10 @@ function triggers(gz: string, b: BaziInfo, topic: FocusTopic, gender: 'male' | '
 
 /** 这一题的专项看点：盘里的关键位置 + 每步大运、每一年对这一题的引动 */
 export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions & { gender?: 'male' | 'female' }): string {
+  const yunAt = (y: number) => {
+    const st = o.dayun?.steps.find((x) => y >= x.startYear && y <= x.endYear);
+    return st ? [{ label: '大运', gz: st.ganZhi }] : [];
+  };
   const dg = b.day.gan;
   const dm = wxOfGan(dg);
   const st = strengthOf(b);
@@ -630,7 +632,7 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
     for (let y = from; y <= to; y++) {
       const t = triggers(yearGanZhi(y), b, topic, o.gender);
       if (isWealth) {
-        const wr = wealthReading(yearGanZhi(y), b, ys);
+        const wr = wealthReading(yearGanZhi(y), b, ys, yunAt(y));
         if (t.length || wr.notes.length || wr.stars !== 3) hits.push(`${y} ${yearGanZhi(y)}：${wr.stars} 星；${[...t, ...wr.notes].join('；') || '平'}`);
       } else if (t.length) hits.push(`${y} ${yearGanZhi(y)}：${t.join('；')}`);
     }
@@ -639,9 +641,10 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
   if (isWealth && o.period === 'year') {
     lines.push('每月财运参考（按节气换月）：');
     for (let k = 0; k < 12; k++) {
-      const d = new Date(o.today.getFullYear(), o.today.getMonth() + k, 15);
-      const gz = Solar.fromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate()).getLunar().getMonthInGanZhiExact();
-      const wr = wealthReading(gz, b, ys);
+      const d = new Date(o.today.getFullYear(), o.today.getMonth() + k, 20);
+      const wl = Solar.fromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate()).getLunar();
+      const gz = wl.getMonthInGanZhiExact();
+      const wr = wealthReading(gz, b, ys, [...yunAt(d.getFullYear()), { label: '流年', gz: wl.getYearInGanZhiExact() }]);
       lines.push(`${d.getFullYear()}年${d.getMonth() + 1}月 ${gz}：${wr.stars} 星；${wr.notes.join('；') || '平'}`);
     }
   }
@@ -650,8 +653,9 @@ export function topicFocusText(b: BaziInfo, topic: FocusTopic, o: DetailOptions 
     lines.push('每日财运参考（一周取每天，一个月按周看时取那一周里的多数）：');
     for (let k = 0; k < n; k++) {
       const d = new Date(o.today.getFullYear(), o.today.getMonth(), o.today.getDate() + k);
-      const gz = Solar.fromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate()).getLunar().getDayInGanZhiExact();
-      const wr = wealthReading(gz, b, ys);
+      const wl = Solar.fromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate()).getLunar();
+      const gz = wl.getDayInGanZhiExact();
+      const wr = wealthReading(gz, b, ys, [...yunAt(d.getFullYear()), { label: '流年', gz: wl.getYearInGanZhiExact() }, { label: '流月', gz: wl.getMonthInGanZhiExact() }]);
       lines.push(`${d.getMonth() + 1}月${d.getDate()}日 ${gz}：${wr.stars} 星${wr.notes.length ? `；${wr.notes.join('；')}` : ''}`);
     }
   }

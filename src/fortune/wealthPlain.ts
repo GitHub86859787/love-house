@@ -29,6 +29,13 @@ const CATEGORY: Record<string, string> = {
   平淡: '平淡，没有大机会也没有大坎',
 };
 
+/** 一句话好坏 */
+export const plainCategory = (f: Facts) => CATEGORY[f.category] ?? f.category;
+
+/** 签上走势那一行：好坏 + 最要紧的两点 */
+export const plainLine = (f: Facts, ys: YongShen) =>
+  `${plainFacts(f, ys).split('；').filter((x) => !x.startsWith('容易有变动')).slice(0, 3).join('；')}。`;
+
 /** 变动落在生活的哪一块 */
 const AREA: Record<string, string> = {
   年: '家里和老底子',

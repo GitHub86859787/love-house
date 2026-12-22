@@ -44,6 +44,8 @@ export interface Birth {
   hour?: number;
   minute?: number;
   isLunar?: boolean;
+  /** 农历闰月 */
+  isLeap?: boolean;
   /** 生日提醒按哪种历法：默认 both；没有年份时只能按填写的历法 */
   remind?: 'solar' | 'lunar' | 'both';
   place?: BirthPlace;

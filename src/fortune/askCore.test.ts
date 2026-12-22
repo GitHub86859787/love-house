@@ -85,7 +85,7 @@ describe('复制全文', () => {
       dos: ['多出门'], donts: ['别熬夜'], lucky: { colors: ['红'], numbers: ['8'], direction: '东南', item: '手链' }, basis: ['日主乙木'],
     };
     const t = askToText(r, { name: '小美', topic: 'love', period: 'life', date: new Date(2026, 11, 20) });
-    for (const k of ['【花开】', '桃花 ★★★☆☆：还行', '■ 桃花', '正文B', '— 大运 —', '甲寅运 3–12 岁 ★★☆☆☆', '· 多出门', '幸运色：红', '依据：日主乙木', '2026.12.20']) expect(t).toContain(k);
+    for (const k of ['【花开】', '桃花 ★★★☆☆：还行', '■ 桃花', '正文B', '— 一生走势 —', '甲寅运 3–12 岁 ★★☆☆☆', '· 多出门', '幸运色：红', '依据：日主乙木', '2026.12.20']) expect(t).toContain(k);
     expect(t.indexOf('正文A')).toBeLessThan(t.indexOf('正文B'));
   });
 });

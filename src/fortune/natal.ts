@@ -5,7 +5,7 @@
 import * as A from 'astronomy-engine';
 import { registerNatal } from './chart';
 import type { Birth } from '@/db/types';
-import { birthToSolar } from './chart';
+import { birthToSolar, dstMinutes } from './chart';
 
 export const SIGNS = ['白羊座', '金牛座', '双子座', '巨蟹座', '狮子座', '处女座', '天秤座', '天蝎座', '射手座', '摩羯座', '水瓶座', '双鱼座'] as const;
 export const SIGN_GLYPHS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'] as const;
@@ -99,7 +99,7 @@ export function birthToUtc(birth: Birth & { year: number; hour: number }, tz: nu
   const y = solar.getYear();
   const m = solar.getMonth();
   const d = solar.getDay();
-  return new Date(Date.UTC(y, m - 1, d, birth.hour - tz, birth.minute ?? 0, 0));
+  return new Date(Date.UTC(y, m - 1, d, birth.hour - tz, (birth.minute ?? 0) - dstMinutes(birth, y, m, d), 0));
 }
 
 export function buildNatal(birth: Birth | undefined): NatalChart | null {

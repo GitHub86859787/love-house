@@ -92,10 +92,10 @@ describe('写作层与校验层', () => {
       expect(leaksIn(x.user)).toEqual([]);
     }
     expect(w.user).toMatch(/变动最大：2034年/);
-    expect(w.user).toMatch(/最难：2038年/);
+    expect(w.user).toMatch(/相对吃力：2038年/);
     expect(w.timeline).toHaveLength(9);
     // 十二月求签，从明年讲起
-    expect(w.sectionPlan.filter((s) => s.mustYear).map((s) => s.title)).toEqual(['2027年', '2028年', '2029年']);
+    expect(w.user).toMatch(/近三年：\n2027年/);
   });
   it('漏网的术语能抓出来，平常话不误伤', () => {
     expect(leaksIn('食伤透干，+1；3星；辰冲月支戌')).toEqual(expect.arrayContaining(['食伤', '透干', '+1', '3星']));
@@ -105,43 +105,40 @@ describe('写作层与校验层', () => {
     expect(badRelations('未冲丑，酉害戌，申亥相害，丁癸冲，卯戌合')).toEqual([]);
     expect(badRelations('酉害申，卯酉合，丙庚冲')).toEqual(['酉害申', '卯酉合', '丙庚冲']);
   });
-  it('禁用词、乱用「最」、漏写年份都会被标出来；星级等由代码盖上', () => {
-    const base: AskResult = {
-      sign: '宜守', verse: ['a', 'b', 'c', 'd'], verseExplain: '', summary: '', overallStars: 5,
-      ratings: w.plan.ratings.map((r) => ({ aspect: r.aspect, stars: 5, note: 'n' })),
-      sections: w.sectionPlan.map((s) => ({ title: s.title, body: `${s.mustYear ?? ''}正常的话。` })),
-      timeline: w.timeline.map(() => ({ label: 'x', stars: 5, text: 't' })),
-      dos: [], donts: [], lucky: { colors: ['紫'], numbers: ['9'], direction: '西', item: '' }, basis: [],
-    };
-    expect(checkWealth(base, w)).toEqual([]);
-    const i = w.sectionPlan.findIndex((s) => s.mustYear === 2027);
-    const bad = { ...base, sections: base.sections.map((s, k) => (k === i ? { ...s, body: '上半年动，2031 年是最难的一年。' } : s)) };
-    const issues = checkWealth(bad, w);
+  const base = (w2: typeof w, body: string): AskResult => ({
+    sign: '宜守', verse: ['a', 'b', 'c', 'd'], verseExplain: '', summary: '', overallStars: 5, ratings: [],
+    sections: [{ title: '头一段', body: '正常的话。' }, { title: '第二段', body }],
+    timeline: [], dos: [], donts: [], lucky: { colors: ['紫'], numbers: ['9'], direction: '西', item: '' }, basis: w2 ? ['x'] : [],
+  });
+  it('写几段、写什么都行；说错年份、编年份、写金额才会被标出来', () => {
+    expect(checkWealth(base(w, '2034年是变动最大的一年。'), w)).toEqual([]);
+    const issues = checkWealth(base(w, '2031年是最难的一年。2099年能赚50万。'), w);
     expect(issues).toHaveLength(1);
-    expect(issues[0].problems.join()).toMatch(/上半年/);
-    expect(issues[0].problems.join()).toMatch(/最难/);
-    expect(issues[0].problems.join()).toMatch(/没写到 2027/);
-    const r = applyWealthOverrides(base, w);
-    expect(r.ratings.map((x) => x.stars)).toEqual(w.plan.ratings.map((x) => x.stars));
-    expect(r.timeline[2].label).toMatch(/^30–39岁/);
-    expect(r.lucky.direction).toBe('东');
-    expect(r.lucky.colors).toEqual(['绿', '黑']);
+    expect(issues[0].index).toBe(1);
+    expect(issues[0].problems.join()).toMatch(/最难.*2099.*|具体金额/);
+    expect(issues[0].problems).toHaveLength(3);
+  });
+  it('星级、点评、走势、开运由代码盖上，签上没有一个术语', () => {
+    for (const period of ['life', 'year', 'month', 'week'] as const) {
+      const x = buildWealthPrompt({ name: '小美', period, bazi: b, dayun: dy, birthYear: BIRTH_YEAR, today });
+      const r = applyWealthOverrides(base(x, '好'), x);
+      expect(r.ratings.map((v) => v.stars)).toEqual(x.plan.ratings.map((v) => v.stars));
+      expect(r.timeline).toHaveLength(x.timeline.length);
+      const texts = [...r.ratings.map((v) => v.note), ...r.timeline.map((t) => t.text)];
+      expect(texts.every((t) => t.length > 0)).toBe(true);
+      expect(leaksIn(texts.join('\n'))).toEqual([]);
+      expect(r.lucky.direction).toBe('东');
+      expect(r.basis).toEqual([]);
+    }
   });
 });
 
 describe('过去对照（可选）与行业', () => {
   const opts = { name: '小美', period: 'life' as const, bazi: b, dayun: dy, birthYear: BIRTH_YEAR, today };
-  it('不勾就没有这一节；勾了放在最前面，并能用「过去变动最大」', () => {
-    expect(buildWealthPrompt(opts).sectionPlan[0].title).not.toBe('先对对过去');
+  it('不勾就不给过去；勾了给', () => {
+    expect(buildWealthPrompt(opts).user).not.toContain('过去变动最大');
     const w = buildWealthPrompt({ ...opts, pastCheck: true, job: '做外贸' });
-    expect(w.sectionPlan[0].title).toBe('先对对过去');
-    expect(w.sectionPlan[0].mustYear).toBe(2019);
-    expect(w.user).toContain('本人做的事：做外贸');
-    const base: AskResult = {
-      sign: '宜守', verse: ['a', 'b', 'c', 'd'], verseExplain: '', summary: '', overallStars: 5, ratings: [],
-      sections: w.sectionPlan.map((s, i) => ({ title: s.title, body: i === 0 ? '2019 年是过去变动最大的一年。' : `${s.mustYear ?? ''}正常。` })),
-      timeline: [], dos: [], donts: [], lucky: { colors: [], numbers: [], direction: '', item: '' }, basis: [],
-    };
-    expect(checkWealth(base, w)).toEqual([]);
+    expect(w.user).toMatch(/过去变动最大：2019年/);
+    expect(w.user).toContain('他说自己：做外贸');
   });
 });

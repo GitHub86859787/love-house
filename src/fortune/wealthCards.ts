@@ -6,12 +6,12 @@
  * - 晃（动荡）：冲 2；三刑全 2；其它刑 1；害 1；天干冲日主 2、冲其它干 1；岁运天克地冲再加 2；伏吟 1。
  * - 支撑：干支里（天干 + 地支藏干）喜用五行占几个，如「3/4」。
  * - 财显：财透干、财坐支（本气）、食伤生财、财库被引动。
- * - 星级：基础 3；有财显 +1；支撑 ≥2 +1、为 0 −1；晃 3–4 −1、≥5 −2；限 1–5。
+ * - 星级：基础 3；有财显 +1（财为忌不加）；支撑 ≥2 +1、为 0 −1；晃 3–4 −1、≥5 −2；限 1–5。
  */
 import { Solar } from 'lunar-typescript';
 import type { BaziInfo, Pillar, WuXing } from './chart';
 import type { DaYunInfo, DaYunStep } from './dayun';
-import { plainFacts, plainStep } from './wealthPlain';
+import { plainFacts, plainLine } from './wealthPlain';
 import { gejuOf, palaceOf, type GejuCard, type PalaceCard } from './wealthGeju';
 import { CHONG, CTRL, GAN_CHONG, GAN_HE, GEN, HAI, HE6, KU, SANHE, XING, ZHI_HIDE, pairKey, strengthOf, tenGod, wxOfGan, yearGanZhi, yongShen, type YongShen } from './baziData';
 
@@ -48,7 +48,7 @@ export interface Facts {
   conclusions: string[];
 }
 
-function natalTargets(b: BaziInfo): Target[] {
+export function natalTargets(b: BaziInfo): Target[] {
   const out: Target[] = [
     { label: '年', gz: b.year.gan + b.year.zhi },
     { label: '月', gz: b.month.gan + b.month.zhi },
@@ -132,7 +132,8 @@ export function factsOf(gz: string, b: BaziInfo, ys: YongShen, targets: Target[]
   const biJie = wxOfGan(g) === dm || wxOfGan(hide[0]) === dm;
 
   let stars = 3;
-  if (caiXian.length) stars += 1;
+  // 财为忌时，财来了是操心，不加分
+  if (caiXian.length && ys.caiRole !== '忌') stars += 1;
   if (support >= 2) stars += 1;
   else if (support === 0) stars -= 1;
   if (shake >= 5) stars -= 2;
@@ -391,27 +392,27 @@ export function dayCardAt(d: Date, b: BaziInfo, ys: YongShen, dy: DaYunInfo | nu
 export interface TimelineSlot {
   label: string;
   stars: number;
-  /** 给模型的事实 */
+  /** 签上写的一句 */
+  text: string;
+  /** 给写作层的事实 */
   facts: string;
-  /** 详写还是略写 */
-  detail: boolean;
 }
 
 export function wealthTimeline(plan: WealthPlan, period: 'life' | 'year' | 'month' | 'week', b: BaziInfo, dy: DaYunInfo | null, today: Date): TimelineSlot[] {
   const ys = plan.ys;
-  if (period === 'life') return plan.steps.map((s) => ({ label: `${s.step.startAge}–${s.step.endAge}岁（${s.step.startYear}–${s.step.endYear}）`, stars: s.stars, facts: plainStep(s, ys), detail: s.step.current }));
+  if (period === 'life') return plan.steps.map((s) => ({ label: `${s.step.startAge}–${s.step.endAge}岁（${s.step.startYear}–${s.step.endYear}）`, stars: s.stars, text: plainLine(s, ys), facts: plainFacts(s, ys) }));
   if (period === 'year') {
     return Array.from({ length: 12 }, (_, k) => {
       const d = new Date(today.getFullYear(), today.getMonth() + k, 20);
       const f = monthCardAt(d, b, ys, dy);
-      return { label: `${d.getFullYear()}年${d.getMonth() + 1}月`, stars: f.stars, facts: plainFacts(f, ys), detail: k === 0 };
+      return { label: `${d.getFullYear()}年${d.getMonth() + 1}月`, stars: f.stars, text: plainLine(f, ys), facts: plainFacts(f, ys) };
     });
   }
   if (period === 'week') {
     return Array.from({ length: 7 }, (_, k) => {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + k);
       const f = dayCardAt(d, b, ys, dy);
-      return { label: `${d.getMonth() + 1}月${d.getDate()}日周${'日一二三四五六'[d.getDay()]}`, stars: f.stars, facts: plainFacts(f, ys), detail: k === 0 };
+      return { label: `${d.getMonth() + 1}月${d.getDate()}日周${'日一二三四五六'[d.getDay()]}`, stars: f.stars, text: plainLine(f, ys), facts: plainFacts(f, ys) };
     });
   }
   return Array.from({ length: 4 }, (_, w) => {
@@ -422,6 +423,6 @@ export function wealthTimeline(plan: WealthPlan, period: 'life' | 'year' | 'mont
     const best = fs.map((f, i) => ({ f, d: days[i] })).sort((x, y) => y.f.stars - x.f.stars)[0];
     const worst = fs.map((f, i) => ({ f, d: days[i] })).sort((x, y) => x.f.stars - y.f.stars || y.f.shake - x.f.shake)[0];
     const dd = (d: Date) => `${d.getMonth() + 1}月${d.getDate()}日`;
-    return { label: `${a.getMonth() + 1}月${a.getDate()}日–${c.getMonth() + 1}月${c.getDate()}日`, stars, facts: `好用的一天 ${dd(best.d)}（${plainFacts(best.f, ys)}）；要留神的一天 ${dd(worst.d)}（${plainFacts(worst.f, ys)}）`, detail: w === 0 };
+    return { label: `${a.getMonth() + 1}月${a.getDate()}日–${c.getMonth() + 1}月${c.getDate()}日`, stars, text: `${dd(best.d)}好用，${dd(worst.d)}要留神`, facts: `好用的一天 ${dd(best.d)}（${plainFacts(best.f, ys)}）；要留神的一天 ${dd(worst.d)}（${plainFacts(worst.f, ys)}）` };
   });
 }

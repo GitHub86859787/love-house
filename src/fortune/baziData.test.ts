@@ -117,7 +117,7 @@ describe('专项看点', () => {
 });
 
 describe('财富层次', () => {
-  it('财运看点里列出判断层次用的事实；一生财运第一节要求给出明确层次', async () => {
+  it('财运看点里列出判断层次用的事实；财运的提示词只有身份和底线', async () => {
     const { topicFocusText } = await import('./baziData');
     const dy = daYunOf(birth, 'female', today);
     const t = topicFocusText(bazi, 'wealth', { birthYear: 1997, dayun: dy, period: 'life', today, gender: 'female' });
@@ -128,8 +128,9 @@ describe('财富层次', () => {
     expect(t).toMatch(/一生大运里财运 4 星以上的有 \d 步/);
     expect(t).toMatch(/每年财运（/);
     const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
-    expect(user).toContain('「你和钱」');
-    expect(system).toContain('不写「小富」「中富」「大富」');
+    expect(user).toContain('他和钱：');
+    expect(system).toContain('星婆婆');
+    expect(system.length).toBeLessThan(200);
   });
 });
 

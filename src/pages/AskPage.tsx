@@ -17,7 +17,7 @@ import { useAi } from '@/features/ai/useAi';
 import { play } from '@/audio/sound';
 import { FORTUNE_TELLER } from '@/config/fortune-prompt';
 import { DialogueBox } from '@/features/fortune/DialogueBox';
-import { SHICHEN_OPTIONS } from '@/fortune/chart';
+import { SHICHEN_OPTIONS, leapMonthOf } from '@/fortune/chart';
 import { ASK_PERIODS, ASK_TOPICS, QUESTION_MAX, askBlocker, askToText, buildAskPrompt, canAsk, periodLabel, topicDef, topicLabel, type AskPeriod, type AskTopic } from '@/fortune/askCore';
 import { cancelAskJob, onAskJobDone, startAskJob, useAskJobs } from '@/fortune/askJobs';
 import type { Gender } from '@/fortune/dayun';
@@ -49,6 +49,7 @@ export function AskPage() {
   const [tempM, setTempM] = useState('');
   const [tempD, setTempD] = useState('');
   const [tempLunar, setTempLunar] = useState(false);
+  const [tempLeap, setTempLeap] = useState(false);
   const [tempHour, setTempHour] = useState('');
   const [topic, setTopic] = useState<AskTopic>('wealth');
   const [period, setPeriod] = useState<AskPeriod>('life');
@@ -57,6 +58,8 @@ export function AskPage() {
   const [status, setStatus] = useState<'single' | 'taken' | ''>('');
   const [job, setJob] = useState('');
   const [pastCheck, setPastCheck] = useState(false);
+  /** 填的这一年正好闰这个月，才给选闰月 */
+  const leapOk = Number(tempY) > 1900 && Number(tempY) <= 2100 && Number(tempM) > 0 && leapMonthOf(Number(tempY)) === Number(tempM);
   const jobs = useAskJobs();
   const busy = jobs.length > 0;
   const readings = useLiveQuery(() => db.readings.orderBy('createdAt').reverse().toArray(), []);
@@ -82,9 +85,10 @@ export function AskPage() {
     if (!m || !d) return undefined;
     const b: Birth = { month: m, day: d, isLunar: tempLunar || undefined };
     if (tempY && Number(tempY) > 1900) b.year = Number(tempY);
+    if (tempLunar && tempLeap && leapOk) b.isLeap = true;
     if (tempHour !== '' && b.year) b.hour = Number(tempHour);
     return b;
-  }, [tempY, tempM, tempD, tempLunar, tempHour]);
+  }, [tempY, tempM, tempD, tempLunar, tempLeap, leapOk, tempHour]);
   const birth = person ? person.birth : tempBirth;
   const name = person ? person.nickname || person.name : tempName.trim();
   const gender: Gender | undefined = (person ? person.gender : tempGender || undefined) ?? undefined;
@@ -101,7 +105,7 @@ export function AskPage() {
     play('pop');
     setOpenId(null);
     startAskJob({
-      input: { name, birth, topic, period, question, gender, self: Boolean(person?.isMe), status: topic === 'love' || topic === 'overall' ? status : '', job: JOB_TOPICS.includes(topic) ? job.trim() : '', pastCheck: topic === 'wealth' && pastCheck },
+      input: { name, birth, topic, period, question: topic === 'wealth' ? '' : question, gender, self: Boolean(person?.isMe), status: topic === 'love' || topic === 'overall' ? status : '', job: JOB_TOPICS.includes(topic) ? job.trim() : '', pastCheck: topic === 'wealth' && pastCheck },
       topicName: topicLabel(topic),
       model: ai.fortuneModel,
       personId: person?.id,
@@ -226,9 +230,10 @@ export function AskPage() {
               </Row>
             </Field>
             <Row>
-              <Select value={tempLunar ? 'lunar' : 'solar'} onChange={(e) => setTempLunar(e.target.value === 'lunar')}>
+              <Select value={tempLunar ? (tempLeap && leapOk ? 'leap' : 'lunar') : 'solar'} onChange={(e) => { setTempLunar(e.target.value !== 'solar'); setTempLeap(e.target.value === 'leap'); }}>
                 <option value="solar">公历</option>
                 <option value="lunar">农历</option>
+                {leapOk && <option value="leap">农历闰月</option>}
               </Select>
               <Select value={tempHour} disabled={!tempY} onChange={(e) => setTempHour(e.target.value)}>
                 <option value="">{tempY ? '时辰不知道' : '填了年份才能选时辰'}</option>
@@ -326,11 +331,14 @@ export function AskPage() {
             <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', marginTop: 4 }}>选了会先说几个过去的年份钱上怎么样，对得上再看以后</div>
           </div>
         )}
-        <div style={{ marginTop: 10 }}>
-          <Field label="具体想问（可选）" hint={`${question.length} / ${QUESTION_MAX}`}>
-            <Textarea rows={2} maxLength={QUESTION_MAX} value={question} placeholder="比如：年底换工作合不合适 / 今年能不能遇到对的人" onChange={(e) => setQuestion(e.target.value)} />
-          </Field>
-        </div>
+        {/* 财运只看财运，不单独答问题 */}
+        {topic !== 'wealth' && (
+          <div style={{ marginTop: 10 }}>
+            <Field label="具体想问（可选）" hint={`${question.length} / ${QUESTION_MAX}`}>
+              <Textarea rows={2} maxLength={QUESTION_MAX} value={question} placeholder="比如：年底换工作合不合适 / 今年能不能遇到对的人" onChange={(e) => setQuestion(e.target.value)} />
+            </Field>
+          </div>
+        )}
       </Panel>
 
       {blocker && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', textAlign: 'center' }}>{blocker}</div>}

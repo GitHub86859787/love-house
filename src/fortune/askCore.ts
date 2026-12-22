@@ -230,7 +230,7 @@ export function buildAskPrompt(input: AskInput, today = new Date()): { system: s
   const dayun = daYunOf(input.birth, input.gender, today);
   // 财运：判断全在代码里做完，模型只拿结论卡写字
   if (input.topic === 'wealth' && chart.bazi) {
-    const w = buildWealthPrompt({ name: input.name, self: input.self, question: input.question, job: input.job, pastCheck: input.pastCheck, period: input.period, bazi: chart.bazi, dayun, birthYear: input.birth.year, today });
+    const w = buildWealthPrompt({ name: input.name, self: input.self, job: input.job, pastCheck: input.pastCheck, period: input.period, bazi: chart.bazi, dayun, birthYear: input.birth.year, today });
     return { system: w.system, user: w.user, chart, dayun, wealth: w };
   }
   const q = input.question?.trim().slice(0, QUESTION_MAX);
@@ -324,7 +324,7 @@ export function askToText(r: AskResult, meta: { name: string; topic: AskTopic; p
     ...r.sections.flatMap((s) => [`■ ${s.title}`, s.body, '']),
   ];
   if (r.timeline.length) {
-    out.push(meta.period === 'life' ? '— 大运 —' : '— 走势 —');
+    out.push(meta.period === 'life' ? '— 一生走势 —' : '— 走势 —');
     for (const t of r.timeline) out.push(`${t.label} ${star(t.stars)}`, t.text, '');
   }
   if (r.dos.length) out.push('宜', ...r.dos.map((x) => `· ${x}`), '');

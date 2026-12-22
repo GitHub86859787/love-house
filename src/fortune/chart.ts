@@ -2,8 +2,8 @@
  * 排盘：全部本地计算，不交给 AI。
  * 星座 / 生肖 / 生命灵数 / 八字（年月日时四柱）/ 五行分布 / 本命年 / 完整度等级。
  */
-import { Lunar, LunarUtil, Solar } from 'lunar-typescript';
-import type { Birth, ManualPillars } from '@/db/types';
+import { Lunar, LunarUtil, LunarYear, Solar } from 'lunar-typescript';
+import type { Birth, BirthPlace, ManualPillars } from '@/db/types';
 import type { NatalChart } from './natal';
 
 /**
@@ -141,11 +141,14 @@ export function numerologyOf(year: number, month: number, day: number): Numerolo
 }
 
 const SHICHEN = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-export const SHICHEN_OPTIONS = SHICHEN.map((z, i) => {
-  const start = i === 0 ? 23 : i * 2 - 1;
-  const end = i === 0 ? 1 : i * 2 + 1;
-  return { zhi: z, label: `${z}时`, range: `${String(start).padStart(2, '0')}:00–${String(end).padStart(2, '0')}:00`, hour: i === 0 ? 0 : i * 2 };
-});
+/** 子时跨零点：零点前后日柱不同，所以拆成两项（按 23:00 换日） */
+export const SHICHEN_OPTIONS = [
+  ...SHICHEN.map((z, i) => {
+    const start = i === 0 ? 0 : i * 2 - 1;
+    return { zhi: z, label: i === 0 ? '子时（零点后）' : `${z}时`, range: `${String(start).padStart(2, '0')}:00–${String(i * 2 + 1).padStart(2, '0')}:00`, hour: i * 2 };
+  }),
+  { zhi: '夜子', label: '子时（零点前）', range: '23:00–24:00', hour: 23 },
+];
 
 export function shiChenOf(hour: number): string {
   const idx = hour === 23 ? 0 : Math.floor((hour + 1) / 2) % 12;
@@ -171,20 +174,46 @@ function dayOfYear(y: number, m: number, d: number): number {
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
 }
 
-/** 有出生地且有时间时，把钟表时间换成真太阳时；返回校正后的年月日时分与说明 */
+/** 大陆 1986–1991 年夏令时起止（月日，凌晨 2 点切换） */
+const DST: Record<number, [number, number]> = { 1986: [504, 914], 1987: [412, 913], 1988: [417, 911], 1989: [416, 917], 1990: [415, 916], 1991: [414, 915] };
+
+/** 同在东八区但没跟着实行的地方 */
+function outsideMainland(p: BirthPlace): boolean {
+  return p.tz !== 8 || p.lat < 17 || p.lon < 73 || /香港|澳门/.test(p.name) || (p.lon >= 120 && p.lat < 25.4);
+}
+
+/** 钟表时间里多出来的夏令时分钟数；没填出生地按大陆算。只选了时辰的不扣，时辰本来就不是钟表读数 */
+export function dstMinutes(birth: Birth, y: number, m: number, d: number): number {
+  const range = DST[y];
+  if (!range || birth.hour == null || birth.minute == null || (birth.place && outsideMainland(birth.place))) return 0;
+  const at = (m * 100 + d) * 100 + birth.hour;
+  return at >= range[0] * 100 + 2 && at < range[1] * 100 + 2 ? 60 : 0;
+}
+
+/** 钟表时间 → 排盘用的时间：先扣夏令时，有出生地再换真太阳时；都用不上返回 null */
 export function applyTrueSolar(birth: Birth & { year: number }): { year: number; month: number; day: number; hour: number; minute: number; note?: string } | null {
-  if (birth.hour == null || !birth.place) return null;
+  if (birth.hour == null) return null;
   // 先把（可能是农历的）日期换成公历
   const base = birthToSolar({ ...birth, place: undefined });
   const y = base.getYear();
   const m = base.getMonth();
   const d = base.getDay();
-  const offset = trueSolarOffsetMinutes(birth.place.lon, birth.place.tz, dayOfYear(y, m, d));
-  const t = new Date(Date.UTC(y, m - 1, d, birth.hour, birth.minute ?? 0));
+  const dst = dstMinutes(birth, y, m, d);
+  if (!birth.place && !dst) return null;
+  // 只选了「零点前的子时」：取 23:30，免得一校正就掉到亥时
+  const minute = birth.minute ?? (birth.hour === 23 ? 30 : 0);
+  const offset = (birth.place ? trueSolarOffsetMinutes(birth.place.lon, birth.place.tz, dayOfYear(y, m, d)) : 0) - dst;
+  const t = new Date(Date.UTC(y, m - 1, d, birth.hour, minute));
   t.setUTCMinutes(t.getUTCMinutes() + Math.round(offset));
   const hh = (n: number) => String(n).padStart(2, '0');
-  const note = `${birth.place.name}真太阳时：${hh(birth.hour)}:${hh(birth.minute ?? 0)} → ${hh(t.getUTCHours())}:${hh(t.getUTCMinutes())}（${offset >= 0 ? '+' : ''}${Math.round(offset)} 分）${t.getUTCDate() !== d ? '，跨到相邻一天' : ''}`;
+  const what = birth.place ? `${birth.place.name}真太阳时${dst ? '（已扣夏令时一小时）' : ''}` : '夏令时校正';
+  const note = `${what}：${hh(birth.hour)}:${hh(minute)} → ${hh(t.getUTCHours())}:${hh(t.getUTCMinutes())}（${offset >= 0 ? '+' : ''}${Math.round(offset)} 分）${t.getUTCDate() !== d ? '，跨到相邻一天' : ''}`;
   return { year: t.getUTCFullYear(), month: t.getUTCMonth() + 1, day: t.getUTCDate(), hour: t.getUTCHours(), minute: t.getUTCMinutes(), note };
+}
+
+/** 这一年闰几月；没有闰月返回 0 */
+export function leapMonthOf(year: number): number {
+  return LunarYear.fromYear(year).getLeapMonth();
 }
 
 /** 生日 → 公历 Solar（农历生日按出生年换算） */
@@ -193,14 +222,16 @@ export function birthToSolar(birth: Birth & { year: number }): Solar {
   const minute = birth.minute ?? 0;
   if (birth.isLunar) {
     let day = birth.day;
+    // 闰月在历法库里用负数表示；那一年没有这个闰月就按平月
+    const month = birth.isLeap && leapMonthOf(birth.year) === birth.month ? -birth.month : birth.month;
     for (; day >= 28; day--) {
       try {
-        return Lunar.fromYmdHms(birth.year, birth.month, day, hour, minute, 0).getSolar();
+        return Lunar.fromYmdHms(birth.year, month, day, hour, minute, 0).getSolar();
       } catch {
         // 该农历日不存在则退一天
       }
     }
-    return Lunar.fromYmdHms(birth.year, birth.month, day, hour, minute, 0).getSolar();
+    return Lunar.fromYmdHms(birth.year, month, day, hour, minute, 0).getSolar();
   }
   return Solar.fromYmdHms(birth.year, birth.month, birth.day, hour, minute, 0);
 }
@@ -302,7 +333,7 @@ export function buildChart(birth: Birth | undefined, today = new Date()): Chart 
   }
   chart.zodiac = zodiacOf(sm, sd);
   chart.solarText = `${sm} 月 ${sd} 日`;
-  if (birth.isLunar) chart.lunarInputNote = `按农历 ${birth.month} 月 ${birth.day} 日换算为公历 ${sm} 月 ${sd} 日${birth.year ? '' : '（按今年）'}`;
+  if (birth.isLunar) chart.lunarInputNote = `按农历${birth.isLeap ? '闰' : ''} ${birth.month} 月 ${birth.day} 日换算为公历 ${sm} 月 ${sd} 日${birth.year ? '' : '（按今年）'}`;
   if (birth.manualPillars && !birth.year) {
     // 没有年份但手动填了四柱：生肖与八字都以手动值为准
     chart.bazi = baziFromManual(birth.manualPillars);
