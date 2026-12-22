@@ -1,5 +1,5 @@
 import type { Note, Person } from '@/db/types';
-import { createClient, loadZodFormat, type AiModelId } from './client';
+import { EFFORT, createClient, loadZodFormat, type AiModelId } from './client';
 import { EXTRACT_SYSTEM } from '@/config/ai-prompts';
 import { ExtractSchema, type ExtractResult } from './schemas';
 
@@ -13,10 +13,10 @@ export async function extractFromNotes(person: Person, notes: Note[], model: AiM
   const context = `这个人：${person.name}（${person.nickname ?? ''}）。已经记录过的喜好名称（不要重复提取）：${known.join('、') || '无'}。已记录的雷区：${person.taboos.join('、') || '无'}。`;
   const res = await client.messages.parse({
     model,
-    max_tokens: 4096,
+    max_tokens: 16000, // 思考也算在内
     system: EXTRACT_SYSTEM,
     messages: [{ role: 'user', content: `${context}\n\n${body}` }],
-    output_config: { format: zodOutputFormat(ExtractSchema) },
+    output_config: { effort: EFFORT, format: zodOutputFormat(ExtractSchema) },
   });
   if (res.stop_reason === 'refusal') throw new Error('refusal');
   if (!res.parsed_output) throw new Error('parse failed');

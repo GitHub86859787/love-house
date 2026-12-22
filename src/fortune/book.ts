@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import type { Person } from '@/db/types';
-import { createClient, loadZodFormat, maxOutputOf, type AiModelId } from '@/ai/client';
+import { EFFORT, createClient, loadZodFormat, maxOutputOf, type AiModelId } from '@/ai/client';
 import { RELATIONS } from '@/config/relations';
 import { BOOK_SYSTEM, CHAPTER_INSTRUCTIONS, CONTINUE_INSTRUCTION, GUIDE_SYSTEM, L1_OVERVIEW_NOTE, RESUME_INSTRUCTION, type ChapterKey } from '@/config/fortune-book';
 import { buildChart, chartToText, type Chart } from './chart';
@@ -110,7 +110,7 @@ async function requestJson<T>(system: string, user: string, schema: z.ZodType<T>
     max_tokens: maxOutputOf(model),
     system,
     messages: [{ role: 'user', content: user }],
-    output_config: { format: zodOutputFormat(schema) },
+    output_config: { effort: EFFORT, format: zodOutputFormat(schema) },
   });
   let text = '';
   stream.on('text', (delta) => {
@@ -120,6 +120,7 @@ async function requestJson<T>(system: string, user: string, schema: z.ZodType<T>
   const msg = await stream.finalMessage();
   if (msg.stop_reason === 'refusal') throw new Error('refusal');
   if (msg.stop_reason === 'max_tokens') throw new Error('写得太长被截断了，再试一次');
+  if (msg.stop_reason !== 'end_turn') throw new Error('parse failed');
   const full = msg.content.filter((b) => b.type === 'text').map((b) => (b.type === 'text' ? b.text : '')).join('');
   return schema.parse(JSON.parse(full));
 }

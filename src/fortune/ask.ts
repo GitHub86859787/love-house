@@ -1,6 +1,6 @@
 /** 「帮 TA 看看」的 AI 调用：结果只返回给页面，不写进数据库。 */
 import { z } from 'zod';
-import { createClient, loadZodFormat, maxOutputOf, type AiModelId } from '@/ai/client';
+import { EFFORT, createClient, loadZodFormat, maxOutputOf, type AiModelId } from '@/ai/client';
 import { fixDeep } from './baziData';
 import { buildAskPrompt, type AskInput, type AskResult } from './askCore';
 import { applyWealthOverrides, checkWealth, type SectionIssue } from './wealthCheck';
@@ -33,7 +33,7 @@ export async function askFortune(input: AskInput, model: AiModelId, signal?: Abo
       max_tokens: maxOutputOf(model),
       system,
       messages: [{ role: 'user', content: user }],
-      output_config: { format: zodOutputFormat(AskSchema) },
+      output_config: { effort: EFFORT, format: zodOutputFormat(AskSchema) },
     },
     { signal },
   );
@@ -45,6 +45,7 @@ export async function askFortune(input: AskInput, model: AiModelId, signal?: Abo
   const msg = await stream.finalMessage();
   if (msg.stop_reason === 'refusal') throw new Error('refusal');
   if (msg.stop_reason === 'max_tokens') throw new Error('婆婆写得太长被截断了，换个题目分开看');
+  if (msg.stop_reason !== 'end_turn') throw new Error('parse failed');
   const full = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
   // 写完校对：年份和干支对不上的地方按流年表改对
   const r = fixDeep(AskSchema.parse(JSON.parse(full)));
@@ -91,7 +92,7 @@ async function repairSections(r: AskResult, issues: SectionIssue[], system: stri
         { role: 'assistant', content: '好的，我先写了一版。' },
         { role: 'user', content: ask },
       ],
-      output_config: { format: zodOutputFormat(RepairSchema) },
+      output_config: { effort: EFFORT, format: zodOutputFormat(RepairSchema) },
     },
     { signal },
   );
