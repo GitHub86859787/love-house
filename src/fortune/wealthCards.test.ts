@@ -121,3 +121,22 @@ describe('写作层与校验层', () => {
     expect(r.lucky.colors).toEqual(['绿', '黑']);
   });
 });
+
+describe('过去对照（可选）与行业', () => {
+  const opts = { name: '小美', period: 'life' as const, bazi: b, dayun: dy, birthYear: BIRTH_YEAR, today };
+  it('不勾就没有这一节；勾了放在最前面，并能用「过去最晃」', () => {
+    expect(buildWealthPrompt(opts).sectionPlan[0].title).not.toBe('先对对过去');
+    const w = buildWealthPrompt({ ...opts, pastCheck: true, job: '做外贸' });
+    expect(w.sectionPlan[0].title).toBe('先对对过去');
+    expect(w.sectionPlan[0].mustYear).toBe(2019);
+    expect(w.user).toContain('本人做的事：做外贸');
+    expect(w.user).toContain('【格局】');
+    expect(w.user).toContain('【宫位与做功】');
+    const base: AskResult = {
+      sign: '宜守', verse: ['a', 'b', 'c', 'd'], verseExplain: '', summary: '', overallStars: 5, ratings: [],
+      sections: w.sectionPlan.map((s, i) => ({ title: s.title, body: i === 0 ? '2019 年是过去最晃的一年。' : `${s.mustYear ?? ''}${s.mustGz ?? ''}正常。` })),
+      timeline: [], dos: [], donts: [], lucky: { colors: [], numbers: [], direction: '', item: '' }, basis: [],
+    };
+    expect(checkWealth(base, w)).toEqual([]);
+  });
+});

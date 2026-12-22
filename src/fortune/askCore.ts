@@ -59,6 +59,10 @@ export interface AskInput {
   gender?: Gender;
   /** 替自己求 */
   self?: boolean;
+  /** 可选：做什么行业 */
+  job?: string;
+  /** 可选：先说几件过去的事对一对（财运） */
+  pastCheck?: boolean;
 }
 
 export interface AskSection {
@@ -226,7 +230,7 @@ export function buildAskPrompt(input: AskInput, today = new Date()): { system: s
   const dayun = daYunOf(input.birth, input.gender, today);
   // 财运：判断全在代码里做完，模型只拿结论卡写字
   if (input.topic === 'wealth' && chart.bazi) {
-    const w = buildWealthPrompt({ name: input.name, self: input.self, question: input.question, period: input.period, bazi: chart.bazi, dayun, birthYear: input.birth.year, today });
+    const w = buildWealthPrompt({ name: input.name, self: input.self, question: input.question, job: input.job, pastCheck: input.pastCheck, period: input.period, bazi: chart.bazi, dayun, birthYear: input.birth.year, today });
     return { system: w.system, user: w.user, chart, dayun, wealth: w };
   }
   const q = input.question?.trim().slice(0, QUESTION_MAX);
@@ -240,6 +244,7 @@ export function buildAskPrompt(input: AskInput, today = new Date()): { system: s
     input.gender ? `性别：${input.gender === 'male' ? '男' : '女'}。` : '',
     status ? `感情状态：${status}。` : '',
     q ? `具体想问：${q}（在最相关的小节里重点回答，summary 也要回应）` : '没有具体问题。',
+    ...(input.job?.trim() ? [`本人做的事：${input.job.trim().slice(0, 30)}（讲建议时贴着这一行说）`] : []),
     '',
     `这一题要逐项细看的方面（每项一个小节、一个星级，按这个顺序）：`,
     ...t.aspects.map((a, i) => `${i + 1}. ${a}`),

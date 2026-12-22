@@ -11,6 +11,7 @@
 import { Solar } from 'lunar-typescript';
 import type { BaziInfo, Pillar, WuXing } from './chart';
 import type { DaYunInfo, DaYunStep } from './dayun';
+import { gejuOf, palaceOf, type GejuCard, type PalaceCard } from './wealthGeju';
 import { CHONG, CTRL, GAN_CHONG, GAN_HE, GEN, HAI, HE6, KU, SANHE, XING, ZHI_HIDE, pairKey, strengthOf, tenGod, wxOfGan, yearGanZhi, yongShen, type YongShen } from './baziData';
 
 const SANXING_SETS = ['丑戌未', '寅巳申'];
@@ -192,6 +193,10 @@ export interface WealthPlan {
   ratings: AspectRating[];
   overallStars: number;
   picks: { shakiest?: YearCard; hardest?: YearCard; smoothest?: YearCard; kuYears: number[] };
+  /** 过去对照：成年以后已经过去的年份里，最晃、最顺、财库被冲开的 */
+  past: { shakiest?: YearCard; smoothest?: YearCard; ku: YearCard[] };
+  geju: GejuCard;
+  palace: PalaceCard;
   lucky: { colors: string[]; numbers: string[]; direction: string };
 }
 
@@ -316,6 +321,13 @@ export function buildWealthPlan(b: BaziInfo, dy: DaYunInfo | null, birthYear: nu
   const hardest = (hardCands.length ? hardCands : future).slice().sort((a, c) => (hardCands.length ? c.shake - a.shake : a.stars - c.stars || a.support - c.support) || a.year - c.year)[0];
   const smoothest = future.filter((c) => c.shake <= 1).sort((a, c) => c.stars - a.stars || c.support - a.support || a.year - c.year)[0];
   const kuYears = years.filter((c) => c.kuOpened).map((c) => c.year);
+  // 过去对照：虚岁 18 以后、去年为止，取最近二十年
+  const pastYears = years.filter((c) => c.age >= 18 && c.year < thisYear && c.year >= thisYear - 20);
+  const past = {
+    shakiest: [...pastYears].sort((a, c) => c.shake - a.shake || c.year - a.year)[0],
+    smoothest: pastYears.filter((c) => c.shake <= 1).sort((a, c) => c.stars - a.stars || c.support - a.support || c.year - a.year)[0],
+    ku: pastYears.filter((c) => c.kuOpened).slice(-2),
+  };
 
   const ps = [b.year, b.month, b.day, b.hour].filter(Boolean) as Pillar[];
   const caiPos = ps.flatMap((p) => {
@@ -347,7 +359,7 @@ export function buildWealthPlan(b: BaziInfo, dy: DaYunInfo | null, birthYear: nu
   };
   const cur = steps.find((s) => s.step.current);
   const ratings = aspectRatings(b, ys, steps, thisYear);
-  return { ys, structure, steps, years, focusYears, months, monthPick, ratings, overallStars: cur?.stars ?? ratings[0].stars, picks: { shakiest, hardest, smoothest, kuYears }, lucky };
+  return { ys, structure, steps, years, focusYears, months, monthPick, ratings, overallStars: cur?.stars ?? ratings[0].stars, picks: { shakiest, hardest, smoothest, kuYears }, past, geju: gejuOf(b, ys), palace: palaceOf(b), lucky };
 }
 
 /* ------------------------------ 给模型的结论卡（紧凑文字） ------------------------------ */

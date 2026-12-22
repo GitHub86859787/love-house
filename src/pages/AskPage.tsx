@@ -31,6 +31,9 @@ type Who = { kind: 'person'; id: string } | { kind: 'temp' };
 
 const WAIT_LINES = ['我摇一摇签筒……', '这支签有点意思，我一项一项给你细看。', '星星今晚挺亮，写得细，你多等会儿。'];
 
+/** 填「做什么的」有用的题 */
+const JOB_TOPICS: AskTopic[] = ['wealth', 'career', 'overall'];
+
 export function AskPage() {
   const nav = useNavigate();
   const [params] = useSearchParams();
@@ -52,6 +55,8 @@ export function AskPage() {
   const [tempGender, setTempGender] = useState<Gender | ''>('');
   const [question, setQuestion] = useState('');
   const [status, setStatus] = useState<'single' | 'taken' | ''>('');
+  const [job, setJob] = useState('');
+  const [pastCheck, setPastCheck] = useState(false);
   const jobs = useAskJobs();
   const busy = jobs.length > 0;
   const readings = useLiveQuery(() => db.readings.orderBy('createdAt').reverse().toArray(), []);
@@ -96,7 +101,7 @@ export function AskPage() {
     play('pop');
     setOpenId(null);
     startAskJob({
-      input: { name, birth, topic, period, question, gender, self: Boolean(person?.isMe), status: topic === 'love' || topic === 'overall' ? status : '' },
+      input: { name, birth, topic, period, question, gender, self: Boolean(person?.isMe), status: topic === 'love' || topic === 'overall' ? status : '', job: JOB_TOPICS.includes(topic) ? job.trim() : '', pastCheck: topic === 'wealth' && pastCheck },
       topicName: topicLabel(topic),
       model: ai.fortuneModel,
       personId: person?.id,
@@ -304,6 +309,23 @@ export function AskPage() {
             </Chip>
           ))}
         </Chips>
+        {JOB_TOPICS.includes(topic) && (
+          <div style={{ marginTop: 10 }}>
+            <Field label="做什么的（可选）" hint="填了会贴着这一行讲怎么挣">
+              <Input value={job} maxLength={30} placeholder="比如：做外贸 / 上班做设计 / 自己开店" onChange={(e) => setJob(e.target.value)} />
+            </Field>
+          </div>
+        )}
+        {topic === 'wealth' && (
+          <div style={{ marginTop: 10 }}>
+            <Chips>
+              <Chip active={pastCheck} onClick={() => setPastCheck((v) => !v)}>
+                先对对过去
+              </Chip>
+            </Chips>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-soft)', marginTop: 4 }}>选了会先说几个过去的年份钱上怎么样，对得上再看以后</div>
+          </div>
+        )}
         <div style={{ marginTop: 10 }}>
           <Field label="具体想问（可选）" hint={`${question.length} / ${QUESTION_MAX}`}>
             <Textarea rows={2} maxLength={QUESTION_MAX} value={question} placeholder="比如：年底换工作合不合适 / 今年能不能遇到对的人" onChange={(e) => setQuestion(e.target.value)} />

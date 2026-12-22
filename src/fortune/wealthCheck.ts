@@ -56,7 +56,12 @@ export interface SectionIssue {
 /** 逐节核对；返回有问题的小节 */
 export function checkWealth(r: AskResult, w: WealthPromptOut): SectionIssue[] {
   const P = w.plan.picks;
-  const marked: Record<string, number | undefined> = { 最晃: P.shakiest?.year, 最难: P.hardest?.year, 最顺: P.smoothest?.year };
+  const PP = w.plan.past;
+  const marked: Record<string, number[]> = {
+    最晃: [P.shakiest?.year, PP.shakiest?.year].filter((y): y is number => Boolean(y)),
+    最难: [P.hardest?.year].filter((y): y is number => Boolean(y)),
+    最顺: [P.smoothest?.year, PP.smoothest?.year].filter((y): y is number => Boolean(y)),
+  };
   const issues: SectionIssue[] = [];
   r.sections.forEach((s, i) => {
     const problems: string[] = [];
@@ -68,7 +73,7 @@ export function checkWealth(r: AskResult, w: WealthPromptOut): SectionIssue[] {
       for (const [word, year] of Object.entries(marked)) {
         if (!sentence.includes(word)) continue;
         const years: string[] = sentence.match(/(?:19|20|21)\d{2}/g) ?? [];
-        if (years.length && !years.includes(String(year))) problems.push(`「${word}」只能用在 ${year ?? '标出的'} 年上：${sentence.slice(0, 30)}`);
+        if (years.length && !years.some((y) => year.includes(Number(y)))) problems.push(`「${word}」只能用在 ${year.join(' / ') || '标出的'} 年上：${sentence.slice(0, 30)}`);
       }
     }
     const plan = w.sectionPlan[i];
