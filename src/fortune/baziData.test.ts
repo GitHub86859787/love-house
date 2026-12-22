@@ -128,9 +128,8 @@ describe('财富层次', () => {
     expect(t).toMatch(/一生大运里财运 4 星以上的有 \d 步/);
     expect(t).toMatch(/每年财运（/);
     const { user, system } = buildAskPrompt({ name: 'baby', birth, topic: 'wealth', period: 'life', gender: 'female' }, today);
-    expect(user).toContain('「财富格局：财的结构与强弱」');
+    expect(user).toContain('「你和钱」');
     expect(system).toContain('不写「小富」「中富」「大富」');
-    expect(system).toMatch(/summary[^\n]*点明财的结构/);
   });
 });
 

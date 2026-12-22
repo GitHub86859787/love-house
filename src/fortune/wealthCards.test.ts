@@ -5,6 +5,7 @@ import type { DaYunInfo } from './dayun';
 import { buildWealthPlan, factsOf, pickMonths, monthCards } from './wealthCards';
 import { buildWealthPrompt } from './wealthPrompt';
 import { applyWealthOverrides, badRelations, checkWealth } from './wealthCheck';
+import { leaksIn } from './wealthPlain';
 import type { AskResult } from './askCore';
 
 // 虚构的盘：乙亥 庚辰 己巳 己巳，身强，用木喜水金，财为喜
@@ -66,7 +67,7 @@ describe('结论层', () => {
   });
   it('最晃、最难、最顺各只选一个，开库年不止一个', () => {
     expect(plan.picks.shakiest?.year).toBe(2034);
-    expect(plan.picks.hardest?.year).toBe(2026);
+    expect(plan.picks.hardest?.year).toBe(2038);
     expect(plan.picks.smoothest?.year).toBe(2032);
     expect(plan.picks.kuYears).toEqual(expect.arrayContaining([2006, 2018, 2030]));
   });
@@ -85,14 +86,20 @@ describe('结论层', () => {
 
 describe('写作层与校验层', () => {
   const w = buildWealthPrompt({ name: '小美', period: 'life', bazi: b, dayun: dy, birthYear: BIRTH_YEAR, today });
-  it('提示词只给结论卡，不给星座灵数，规定判断不归模型', () => {
-    expect(w.system).toContain('判断不归你');
-    expect(w.user).toContain('【大运结论卡】');
-    expect(w.user).toMatch(/最晃：2034甲寅/);
-    expect(w.user).toMatch(/最难：2026丙午/);
-    expect(w.user).not.toMatch(/星座|灵数/);
+  it('给写作层的内容里没有一个术语，也没有加减分', () => {
+    for (const period of ['life', 'year', 'month', 'week'] as const) {
+      const x = buildWealthPrompt({ name: '小美', period, bazi: b, dayun: dy, birthYear: BIRTH_YEAR, today, pastCheck: true });
+      expect(leaksIn(x.user)).toEqual([]);
+    }
+    expect(w.user).toMatch(/变动最大：2034年/);
+    expect(w.user).toMatch(/最难：2038年/);
     expect(w.timeline).toHaveLength(9);
-    expect(w.sectionPlan.map((s) => s.title)).toContain('2027 丁未年');
+    // 十二月求签，从明年讲起
+    expect(w.sectionPlan.filter((s) => s.mustYear).map((s) => s.title)).toEqual(['2027年', '2028年', '2029年']);
+  });
+  it('漏网的术语能抓出来，平常话不误伤', () => {
+    expect(leaksIn('食伤透干，+1；3星；辰冲月支戌')).toEqual(expect.arrayContaining(['食伤', '透干', '+1', '3星']));
+    expect(leaksIn('你自己未来几年，每月支出多少心里有数，平时干活别太拼，把钱交给自己子女也行。')).toEqual([]);
   });
   it('写错的关系能抓出来', () => {
     expect(badRelations('未冲丑，酉害戌，申亥相害，丁癸冲，卯戌合')).toEqual([]);
@@ -102,7 +109,7 @@ describe('写作层与校验层', () => {
     const base: AskResult = {
       sign: '宜守', verse: ['a', 'b', 'c', 'd'], verseExplain: '', summary: '', overallStars: 5,
       ratings: w.plan.ratings.map((r) => ({ aspect: r.aspect, stars: 5, note: 'n' })),
-      sections: w.sectionPlan.map((s) => ({ title: s.title, body: `${s.mustYear ?? ''}${s.mustGz ?? ''}正常的话。` })),
+      sections: w.sectionPlan.map((s) => ({ title: s.title, body: `${s.mustYear ?? ''}正常的话。` })),
       timeline: w.timeline.map(() => ({ label: 'x', stars: 5, text: 't' })),
       dos: [], donts: [], lucky: { colors: ['紫'], numbers: ['9'], direction: '西', item: '' }, basis: [],
     };
@@ -116,7 +123,7 @@ describe('写作层与校验层', () => {
     expect(issues[0].problems.join()).toMatch(/没写到 2027/);
     const r = applyWealthOverrides(base, w);
     expect(r.ratings.map((x) => x.stars)).toEqual(w.plan.ratings.map((x) => x.stars));
-    expect(r.timeline[2].label).toMatch(/^癸未运/);
+    expect(r.timeline[2].label).toMatch(/^30–39岁/);
     expect(r.lucky.direction).toBe('东');
     expect(r.lucky.colors).toEqual(['绿', '黑']);
   });
@@ -124,17 +131,15 @@ describe('写作层与校验层', () => {
 
 describe('过去对照（可选）与行业', () => {
   const opts = { name: '小美', period: 'life' as const, bazi: b, dayun: dy, birthYear: BIRTH_YEAR, today };
-  it('不勾就没有这一节；勾了放在最前面，并能用「过去最晃」', () => {
+  it('不勾就没有这一节；勾了放在最前面，并能用「过去变动最大」', () => {
     expect(buildWealthPrompt(opts).sectionPlan[0].title).not.toBe('先对对过去');
     const w = buildWealthPrompt({ ...opts, pastCheck: true, job: '做外贸' });
     expect(w.sectionPlan[0].title).toBe('先对对过去');
     expect(w.sectionPlan[0].mustYear).toBe(2019);
     expect(w.user).toContain('本人做的事：做外贸');
-    expect(w.user).toContain('【格局】');
-    expect(w.user).toContain('【宫位与做功】');
     const base: AskResult = {
       sign: '宜守', verse: ['a', 'b', 'c', 'd'], verseExplain: '', summary: '', overallStars: 5, ratings: [],
-      sections: w.sectionPlan.map((s, i) => ({ title: s.title, body: i === 0 ? '2019 年是过去最晃的一年。' : `${s.mustYear ?? ''}${s.mustGz ?? ''}正常。` })),
+      sections: w.sectionPlan.map((s, i) => ({ title: s.title, body: i === 0 ? '2019 年是过去变动最大的一年。' : `${s.mustYear ?? ''}正常。` })),
       timeline: [], dos: [], donts: [], lucky: { colors: [], numbers: [], direction: '', item: '' }, basis: [],
     };
     expect(checkWealth(base, w)).toEqual([]);

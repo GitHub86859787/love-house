@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { EFFORT, createClient, loadZodFormat, maxOutputOf, type AiModelId } from '@/ai/client';
 import { fixDeep } from './baziData';
 import { buildAskPrompt, type AskInput, type AskResult } from './askCore';
-import { applyWealthOverrides, checkWealth, type SectionIssue } from './wealthCheck';
+import { TIMELINE_BASE, applyWealthOverrides, checkTimeline, checkWealth, type SectionIssue } from './wealthCheck';
 import type { WealthPromptOut } from './wealthPrompt';
 
 export const AskSchema = z.object({
@@ -59,7 +59,7 @@ const RepairSchema = z.object({ sections: z.array(z.object({ index: z.number(), 
 /** 财运：代码的值盖上去；校验不过的小节只重写那几节，最多一轮 */
 async function finishWealth(r0: AskResult, w: WealthPromptOut, system: string, user: string, client: NonNullable<Awaited<ReturnType<typeof createClient>>>, model: AiModelId, signal?: AbortSignal): Promise<AskResult> {
   let r = applyWealthOverrides(r0, w);
-  const issues = checkWealth(r, w);
+  const issues = [...checkWealth(r, w), ...checkTimeline(r)];
   if (!issues.length) return r;
   try {
     const fixed = await repairSections(r, issues, system, user, client, model, signal);
@@ -67,7 +67,11 @@ async function finishWealth(r0: AskResult, w: WealthPromptOut, system: string, u
       const f = fixed.find((x) => x.index === i);
       return f?.body ? { ...s, body: f.body } : s;
     });
-    r = fixDeep({ ...r, sections });
+    const timeline = r.timeline.map((t, i) => {
+      const f = fixed.find((x) => x.index === TIMELINE_BASE + i);
+      return f?.body ? { ...t, text: f.body } : t;
+    });
+    r = fixDeep({ ...r, sections, timeline });
   } catch (e) {
     if (signal?.aborted) throw e;
     // 重写失败就用原文，星级等已经由代码盖过
@@ -78,8 +82,8 @@ async function finishWealth(r0: AskResult, w: WealthPromptOut, system: string, u
 async function repairSections(r: AskResult, issues: SectionIssue[], system: string, user: string, client: NonNullable<Awaited<ReturnType<typeof createClient>>>, model: AiModelId, signal?: AbortSignal) {
   const zodOutputFormat = await loadZodFormat();
   const ask = [
-    '下面几节写得不合规矩，按问题逐条改好，只重写这几节，其它不动。规矩和结论卡见前面的说明。',
-    ...issues.map((x) => `\n第 ${x.index} 节「${x.title}」\n问题：${x.problems.join('；')}\n原文：${r.sections[x.index]?.body ?? ''}`),
+    '下面几节写得不合规矩，按问题逐条改好，只重写这几节，其它不动。规矩和结论见前面的说明，读起来要像聊天。',
+    ...issues.map((x) => `\n第 ${x.index} 节「${x.title}」\n问题：${x.problems.join('；')}\n原文：${(x.index >= TIMELINE_BASE ? r.timeline[x.index - TIMELINE_BASE]?.text : r.sections[x.index]?.body) ?? ''}`),
     '\n返回 sections：每节一条，index 用上面给的节号，body 是改好的全文。',
   ].join('\n');
   const stream = client.messages.stream(

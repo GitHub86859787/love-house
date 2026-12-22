@@ -224,22 +224,3 @@ export function palaceOf(b: BaziInfo): PalaceCard {
   }
   return { cai, ku, chain, efficiency, notes };
 }
-
-export function gejuText(g: GejuCard): string[] {
-  return [
-    `格局：${g.name}（${g.from}）`,
-    `成格的条件：${g.helps.join('、') || '无'}`,
-    `毛病：${g.flaws.join('、') || '无'}`,
-    `层次（照抄）：${g.level}——${g.levelText}`,
-    `钱靠什么来：${g.earn}`,
-  ];
-}
-
-export function palaceText(p: PalaceCard): string[] {
-  return [
-    `财落的宫位：${p.cai.join('；') || '原局没有财'}`,
-    `财库：${p.ku.join('、') || '原局没有'}`,
-    `做功：${p.chain}；效率${p.efficiency}`,
-    ...p.notes.map((n) => `- ${n}`),
-  ];
-}

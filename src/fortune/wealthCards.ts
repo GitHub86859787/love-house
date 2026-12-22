@@ -11,6 +11,7 @@
 import { Solar } from 'lunar-typescript';
 import type { BaziInfo, Pillar, WuXing } from './chart';
 import type { DaYunInfo, DaYunStep } from './dayun';
+import { plainFacts, plainStep } from './wealthPlain';
 import { gejuOf, palaceOf, type GejuCard, type PalaceCard } from './wealthGeju';
 import { CHONG, CTRL, GAN_CHONG, GAN_HE, GEN, HAI, HE6, KU, SANHE, XING, ZHI_HIDE, pairKey, strengthOf, tenGod, wxOfGan, yearGanZhi, yongShen, type YongShen } from './baziData';
 
@@ -186,7 +187,7 @@ export interface WealthPlan {
   structure: string[];
   steps: StepCard[];
   years: YearCard[];
-  /** 未来三年（含今年）的卡 */
+  /** 重点讲的三年 */
   focusYears: YearCard[];
   months: Record<number, MonthCard[]>;
   monthPick: Record<number, { hard: string[]; good: string[] }>;
@@ -283,9 +284,9 @@ function aspectRatings(b: BaziInfo, ys: YongShen, steps: StepCard[], thisYear: n
   const avgLater = later.length ? Math.round(later.reduce((a, c) => a + c.stars, 0) / later.length) : 3;
   return [
     rate('财运的势头', 2, [[shiTou || st.percent[shiWx] >= 25, 1, '食伤透干或占比 ≥25%'], [caiRoot, 1, '财有本气根'], [ku.length > 0, 1, `有财库${ku.join('')}`], [weak, -1, '身弱']]),
-    rate('正财运', 2, [[tou('正财'), 1, '正财透干'], [mainRoot('正财'), 1, '正财在地支本气'], [ku.length > 0, 1, '有财库']]),
-    rate('偏财运', 2, [[tou('偏财'), 1, '偏财透干'], [mainRoot('偏财'), 1, '偏财有本气根'], [hasShi && hasCai, 1, '食伤生财'], [weak, -1, '身弱']]),
-    rate('聚财与破财', 3, [[ku.length > 0, 1, '有财库'], [kuHurt, -1, '财库在原局被刑冲']]),
+    rate('稳定的收入', 2, [[tou('正财'), 1, '正财透干'], [mainRoot('正财'), 1, '正财在地支本气'], [ku.length > 0, 1, '有财库']]),
+    rate('生意和外快', 2, [[tou('偏财'), 1, '偏财透干'], [mainRoot('偏财'), 1, '偏财有本气根'], [hasShi && hasCai, 1, '食伤生财'], [weak, -1, '身弱']]),
+    rate('存不存得住钱', 3, [[ku.length > 0, 1, '有财库'], [kuHurt, -1, '财库在原局被刑冲']]),
     rate('合伙与借贷', 3, [[biTou, -1, '比劫透干'], [st.percent[dm] >= 30, -1, '比劫占比 ≥30%']]),
     { aspect: '旺财的时机与方位', stars: avgLater, why: [`眼下及往后各步大运财运星级的平均`] },
   ];
@@ -307,15 +308,17 @@ export function buildWealthPlan(b: BaziInfo, dy: DaYunInfo | null, birthYear: nu
     // 结构相似的过去年份：同一个地支、已经过去的，取最近两个
     for (const c of years) c.similar = years.filter((o) => o.year < thisYear && o.year < c.year && o.gz[1] === c.gz[1]).map((o) => o.year).slice(-2);
   }
-  const focusYears = birthYear ? [0, 1, 2].map((k) => years.find((c) => c.year === thisYear + k) ?? yearCard(thisYear + k, b, ys, dy, birthYear)) : [];
+  // 年底求签，今年已经过完了，从明年讲起
+  const focusFrom = today.getMonth() >= 10 ? thisYear + 1 : thisYear;
+  const focusYears = birthYear ? [0, 1, 2].map((k) => years.find((c) => c.year === focusFrom + k) ?? yearCard(focusFrom + k, b, ys, dy, birthYear)) : [];
   const months: Record<number, MonthCard[]> = {};
   const monthPick: Record<number, { hard: string[]; good: string[] }> = {};
-  for (const y of [thisYear, thisYear + 1, thisYear + 2]) {
+  for (const y of [focusFrom, focusFrom + 1, focusFrom + 2]) {
     months[y] = monthCards(y, b, ys, dy);
     monthPick[y] = pickMonths(months[y]);
   }
   // 最晃 / 最难 / 最顺：只在今后二十年里比，各选一个
-  const future = years.filter((c) => c.year >= thisYear && c.year < thisYear + 20);
+  const future = years.filter((c) => c.year >= focusFrom && c.year < focusFrom + 20);
   const shakiest = [...future].sort((a, c) => c.shake - a.shake || a.year - c.year)[0];
   const hardCands = future.filter((c) => c.category === '真难');
   const hardest = (hardCands.length ? hardCands : future).slice().sort((a, c) => (hardCands.length ? c.shake - a.shake : a.stars - c.stars || a.support - c.support) || a.year - c.year)[0];
@@ -362,21 +365,6 @@ export function buildWealthPlan(b: BaziInfo, dy: DaYunInfo | null, birthYear: nu
   return { ys, structure, steps, years, focusYears, months, monthPick, ratings, overallStars: cur?.stars ?? ratings[0].stars, picks: { shakiest, hardest, smoothest, kuYears }, past, geju: gejuOf(b, ys), palace: palaceOf(b), lucky };
 }
 
-/* ------------------------------ 给模型的结论卡（紧凑文字） ------------------------------ */
-const sup = (f: Facts) => `支撑${f.support}/${f.supportOf}`;
-
-export function stepCardText(s: StepCard): string {
-  return `${s.step.ganZhi}运 ${s.step.startAge}–${s.step.endAge}岁（${s.step.startYear}–${s.step.endYear}）${s.step.current ? '【现在】' : ''}｜${s.stars}星｜${s.category}｜依据：${[...s.rels, sup(s), ...s.caiXian].join('、') || '无冲合'}｜结论：${s.conclusions.join('；') || '无'}`;
-}
-
-export function yearCardText(c: YearCard): string {
-  return `${c.year}${c.gz}（${c.age}岁，${c.step ?? ''}运）｜${c.stars}星｜${c.category}｜依据：${[...c.rels, sup(c), ...c.caiXian].join('、') || '无冲合'}｜结论：${c.conclusions.join('；') || '无'}${c.similar.length ? `｜结构相似的过去年份：${c.similar.join('、')}` : ''}`;
-}
-
-export function monthLine(m: MonthCard): string {
-  return `${m.label} ${m.stars}星 ${m.category}${m.rels.length ? `（${m.rels.slice(0, 4).join('、')}）` : ''}`;
-}
-
 /* ------------------------------ 按时段取卡：今年按月、这个月按周、这一周按天 ------------------------------ */
 function lunarOf(d: Date) {
   return Solar.fromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate()).getLunar();
@@ -409,23 +397,21 @@ export interface TimelineSlot {
   detail: boolean;
 }
 
-const factsBrief = (f: Facts) => `${f.gz}｜${f.stars}星｜${f.category}｜${[...f.rels, sup(f), ...f.caiXian].join('、') || '无冲合'}${f.conclusions.length ? `｜${f.conclusions.join('；')}` : ''}`;
-
 export function wealthTimeline(plan: WealthPlan, period: 'life' | 'year' | 'month' | 'week', b: BaziInfo, dy: DaYunInfo | null, today: Date): TimelineSlot[] {
   const ys = plan.ys;
-  if (period === 'life') return plan.steps.map((s) => ({ label: `${s.step.ganZhi}运 ${s.step.startAge}–${s.step.endAge}岁（${s.step.startYear}–${s.step.endYear}）`, stars: s.stars, facts: stepCardText(s), detail: s.step.current }));
+  if (period === 'life') return plan.steps.map((s) => ({ label: `${s.step.startAge}–${s.step.endAge}岁（${s.step.startYear}–${s.step.endYear}）`, stars: s.stars, facts: plainStep(s, ys), detail: s.step.current }));
   if (period === 'year') {
     return Array.from({ length: 12 }, (_, k) => {
       const d = new Date(today.getFullYear(), today.getMonth() + k, 20);
       const f = monthCardAt(d, b, ys, dy);
-      return { label: `${d.getFullYear()}年${d.getMonth() + 1}月（${f.gz}月）`, stars: f.stars, facts: factsBrief(f), detail: k === 0 };
+      return { label: `${d.getFullYear()}年${d.getMonth() + 1}月`, stars: f.stars, facts: plainFacts(f, ys), detail: k === 0 };
     });
   }
   if (period === 'week') {
     return Array.from({ length: 7 }, (_, k) => {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + k);
       const f = dayCardAt(d, b, ys, dy);
-      return { label: `${d.getMonth() + 1}月${d.getDate()}日周${'日一二三四五六'[d.getDay()]}`, stars: f.stars, facts: factsBrief(f), detail: k === 0 };
+      return { label: `${d.getMonth() + 1}月${d.getDate()}日周${'日一二三四五六'[d.getDay()]}`, stars: f.stars, facts: plainFacts(f, ys), detail: k === 0 };
     });
   }
   return Array.from({ length: 4 }, (_, w) => {
@@ -436,6 +422,6 @@ export function wealthTimeline(plan: WealthPlan, period: 'life' | 'year' | 'mont
     const best = fs.map((f, i) => ({ f, d: days[i] })).sort((x, y) => y.f.stars - x.f.stars)[0];
     const worst = fs.map((f, i) => ({ f, d: days[i] })).sort((x, y) => x.f.stars - y.f.stars || y.f.shake - x.f.shake)[0];
     const dd = (d: Date) => `${d.getMonth() + 1}月${d.getDate()}日`;
-    return { label: `${a.getMonth() + 1}月${a.getDate()}日–${c.getMonth() + 1}月${c.getDate()}日`, stars, facts: `这一周平均 ${stars} 星；最好用 ${dd(best.d)}（${factsBrief(best.f)}）；最要留神 ${dd(worst.d)}（${factsBrief(worst.f)}）`, detail: w === 0 };
+    return { label: `${a.getMonth() + 1}月${a.getDate()}日–${c.getMonth() + 1}月${c.getDate()}日`, stars, facts: `好用的一天 ${dd(best.d)}（${plainFacts(best.f, ys)}）；要留神的一天 ${dd(worst.d)}（${plainFacts(worst.f, ys)}）`, detail: w === 0 };
   });
 }
