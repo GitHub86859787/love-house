@@ -89,6 +89,10 @@ export function BookTab({ person }: { person: Person }) {
       return;
     }
     if (jobOf(key)) return;
+    if (!navigator.onLine) {
+      toast('现在没网，联网后再请婆婆写。写好的章可以照常看', 'error');
+      return;
+    }
     const started = startBookJob({ person, me, key, mode, model: ai.fortuneModel });
     if (started) play('pop');
   };
@@ -119,7 +123,9 @@ export function BookTab({ person }: { person: Person }) {
   };
 
   // 上一章 / 下一章：只在能翻开的章之间走
-  const openable = CHAPTERS.filter((c) => chapterAvailability(c.key, person, chart, me, book).ok).map((c) => c.key);
+  // 写好的章永远能翻，不管后来生辰、心数怎么变
+  const canOpen = (key: ChapterKey) => isWritten(key) || chapterAvailability(key, person, chart, me, book).ok;
+  const openable = CHAPTERS.filter((c) => canOpen(c.key)).map((c) => c.key);
   const neighbor = (key: ChapterKey, dir: -1 | 1): ChapterKey | null => {
     const i = openable.indexOf(key);
     if (i < 0) return null;
@@ -180,7 +186,7 @@ export function BookTab({ person }: { person: Person }) {
             )}
             <div className={styles.toc}>
               {CHAPTERS.map((c, i) => {
-                const av = chapterAvailability(c.key, person, chart, me, book);
+                const av = isWritten(c.key) ? { ok: true, missing: '' } : chapterAvailability(c.key, person, chart, me, book);
                 const st = statusOf(c.key);
                 const n = av.ok ? countOf(c.key) : 0;
                 return (

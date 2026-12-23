@@ -102,6 +102,10 @@ export function AskPage() {
 
   const go = () => {
     if (!birth || !canAsk(birth)) return;
+    if (!navigator.onLine) {
+      toast('现在没网，联网后再求。求过的签可以照常看', 'error');
+      return;
+    }
     play('pop');
     setOpenId(null);
     startAskJob({
